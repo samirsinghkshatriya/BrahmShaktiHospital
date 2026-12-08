@@ -347,7 +347,10 @@ export const createBloodRequest = async (req, res, next) => {
       prescriptionDocUrl: prescriptionDocUrl || '',
       status: 'Submitted',
       paymentStatus: 'Pending',
-      notes: notes || ''
+      notes: notes || '',
+      identityId: req.identity?._id || null,
+      userId: req.user?._id || req.user?.id || null,
+      isGuest: req.identityMode !== 'REGISTERED'
     };
 
     if (isMongoConnected) {
@@ -448,7 +451,10 @@ export const submitDonationApplication = async (req, res, next) => {
       screeningStatus: 'Pending',
       unitsDonated: 0,
       donationDate: '',
-      certificateNo: ''
+      certificateNo: '',
+      identityId: req.identity?._id || null,
+      userId: req.user?._id || req.user?.id || null,
+      isGuest: req.identityMode !== 'REGISTERED'
     };
 
     if (isMongoConnected) {

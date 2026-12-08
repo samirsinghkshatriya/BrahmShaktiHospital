@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
+import ServiceAccessModal from '../../components/auth/ServiceAccessModal';
+import { useServiceAccess } from '../../hooks/useServiceAccess';
 import {
   Search,
   ShieldCheck,
@@ -150,9 +152,11 @@ const FALLBACK_MEDICINES = [
 ];
 
 const ITEMS_PER_PAGE = 6;
+const CART_DRAFT_KEY = 'bsh_pharmacy_cart_draft';
 
 export const PharmacyPage = ({ mode = 'landing' }) => {
   const navigate = useNavigate();
+  const location = useLocation();
   const activeMode = mode;
 
   // Medicine Catalog & Filters State
@@ -164,7 +168,42 @@ export const PharmacyPage = ({ mode = 'landing' }) => {
   const [sortBy, setSortBy] = useState('relevance');
   const [currentPage, setCurrentPage] = useState(1);
   const [cardQuantities, setCardQuantities] = useState({});
-  const [cart, setCart] = useState([]);
+  const [cart, setCart] = useState(() => {
+    try {
+      const saved = sessionStorage.getItem(CART_DRAFT_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch {
+      // ignore storage errors
+    }
+    return [];
+  });
+
+  const serviceAccess = useServiceAccess({
+    serviceType: 'pharmacy',
+    operation: activeMode === 'upload' ? 'pharmacy_prescription' : 'pharmacy_order',
+    autoOpen: activeMode === 'upload',
+    cancelFallbackPath: activeMode === 'upload' ? '/pharmacy' : null,
+    onBeforeAuthRedirect: () => {
+      if (cart.length > 0) {
+        try {
+          const minimalCart = cart.map((c) => ({
+            _id: c._id,
+            name: c.name,
+            price: c.price,
+            qty: c.qty,
+            stock: c.stock,
+            image: c.image
+          }));
+          sessionStorage.setItem(CART_DRAFT_KEY, JSON.stringify(minimalCart));
+        } catch {
+          // ignore storage errors
+        }
+      }
+    }
+  });
 
   // Prescription Upload State
   const [rxForm, setRxForm] = useState({
@@ -218,6 +257,19 @@ export const PharmacyPage = ({ mode = 'landing' }) => {
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    if (params.get('checkout') === 'resume' && cart.length > 0 && serviceAccess.hasAccess) {
+      try {
+        sessionStorage.removeItem(CART_DRAFT_KEY);
+      } catch {
+        // ignore
+      }
+      setCheckoutStep('details');
+      setCheckoutModalOpen(true);
+    }
+  }, [location.search, serviceAccess.hasAccess]);
 
   useEffect(() => {
     if (activeMode === 'search' && products.length === 0) {
@@ -1169,10 +1221,12 @@ export const PharmacyPage = ({ mode = 'landing' }) => {
                   toast.error('Please select at least one medicine first.');
                   return;
                 }
-                setCheckoutStep('details');
-                setPaymentOtpInput('');
-                setDemoPaymentOtp('');
-                setCheckoutModalOpen(true);
+                serviceAccess.requireAccess(() => {
+                  setCheckoutStep('details');
+                  setPaymentOtpInput('');
+                  setDemoPaymentOtp('');
+                  setCheckoutModalOpen(true);
+                }, '/pharmacy/medicines?checkout=resume');
               }}
               className="px-7 py-3.5 rounded-full bg-[#018AAE] hover:bg-[#007595] text-white text-xs sm:text-sm font-black shadow-md shadow-[#018AAE]/20 inline-flex items-center justify-center gap-2 cursor-pointer shrink-0 transition-all active:scale-95"
             >
@@ -2232,6 +2286,7 @@ export const PharmacyPage = ({ mode = 'landing' }) => {
           </div>
         </div>
       )}
+      <ServiceAccessModal {...serviceAccess.modalProps} />
     </div>
   );
 };

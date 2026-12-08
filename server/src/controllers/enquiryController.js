@@ -52,6 +52,9 @@ export const createEnquiry = async (req, res, next) => {
       message: message ? message.trim() : '',
       referenceNumber,
       status: 'received',
+      identityId: req.identity?._id || null,
+      userId: req.user?._id || req.user?.id || null,
+      isGuest: req.identityMode !== 'REGISTERED',
       createdAt: new Date()
     };
 

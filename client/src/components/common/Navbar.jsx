@@ -117,21 +117,13 @@ export const Navbar = () => {
 
   // Dropdown menus (label -> items)
   const menus = {
-    'Speciality': {
-      match: ['/departments', '/doctors'],
-      items: [
-        { label: 'Departments', sub: 'Explore clinical departments', path: '/departments', icon: Building2 },
-        { label: 'Doctors', sub: 'Find consultant specialist by name', path: '/doctors', icon: Stethoscope }
-      ]
-    },
     'About Us': {
       match: ['/about'],
       items: [
-        { label: 'About Us', path: '/about' },
-        { label: 'About Brahm Shakti Hospital', path: '/about/hospital' },
+        { label: 'Leadership & Governance', path: '/about/leadership' },
+        { label: 'About Brahm Shakti Hospital', path: '/about' },
         { label: 'History of the Hospital', path: '/about/history' },
         { label: 'Vision and Mission', path: '/about/vision-mission' },
-        { label: 'Leadership & Governance', path: '/about/leadership' },
         { label: 'Facilities and Technologies', path: '/about/facilities' },
         { label: 'Quality and Accreditations', path: '/about/accreditations' },
         { label: 'Patient Rights and Responsibilities', path: '/about/patient-rights' }
@@ -182,90 +174,23 @@ export const Navbar = () => {
 
           {/* Centered Navigation: Speciality, About Us, Find a Doctor, Search by Department, Quick Search, Contact Us */}
           <div className="hidden lg:flex items-center justify-center gap-1 xl:gap-2 shrink-0">
-            {/* 1. Speciality Dropdown */}
-            {(() => {
-              const label = 'Speciality';
-              const menu = menus[label];
-              const isOpen = openMenu === label;
-              const active = isOpen; // Only highlighted when opened/active
-              return (
-                <div
-                  key={label}
-                  className="relative"
-                  onMouseEnter={() => handleMouseEnterMenu(label)}
-                  onMouseLeave={handleMouseLeaveMenu}
-                >
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setOpenMenu(isOpen ? null : label);
-                      setEmergencyModalOpen(false);
-                      setQuickSearchModalOpen(false);
-                    }}
-                    className={`${navLinkClass(active)} whitespace-nowrap cursor-pointer select-none`}
-                  >
-                    <span>{label}</span>
-                    <ChevronDown className={`w-4 h-4 transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`} />
-                  </button>
+            {/* 1. Find a Doctor */}
+            <Link
+              to="/doctors"
+              className={`${navLinkClass(activeNavKey === 'doctors')} whitespace-nowrap`}
+            >
+              <span>Find a Doctor</span>
+            </Link>
 
-                  {isOpen && (
-                    <div
-                      onClick={(e) => e.stopPropagation()}
-                      className="absolute top-full left-1/2 -translate-x-1/2 pt-2 z-[110]"
-                    >
-                      <div className="w-72 bg-white rounded-2xl shadow-2xl border border-slate-200/90 py-2.5 animate-in fade-in slide-in-from-top-2 duration-150 relative">
-                        {/* Top Centered Arrow Pointer */}
-                        <div className="absolute -top-1.5 left-1/2 -translate-x-1/2 w-3.5 h-3.5 bg-white rotate-45 border-t border-l border-slate-200/90" />
-                        <div className="relative z-10 divide-y divide-slate-100/60">
-                          {menu.items.map((item) => {
-                            const Icon = item.icon;
-                            if (item.isExternal || item.path?.startsWith('http')) {
-                              return (
-                                <a
-                                  key={item.label + item.path}
-                                  href={item.path}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  onClick={() => setOpenMenu(null)}
-                                  className="flex items-center gap-3 px-4 py-2.5 text-sm text-secondary hover:bg-[#F0FBFC] hover:text-[#018AAE] transition-colors"
-                                >
-                                  <div className="w-8 h-8 rounded-lg bg-teal-50 flex items-center justify-center shrink-0">
-                                    <Icon className="w-4 h-4 text-[#018AAE]" />
-                                  </div>
-                                  <div className="min-w-0">
-                                    <div className="font-bold leading-tight truncate text-slate-800">{item.label}</div>
-                                    <div className="text-[11px] text-slate-500 truncate">{item.sub}</div>
-                                  </div>
-                                </a>
-                              );
-                            }
-                            return (
-                              <Link
-                                key={item.label + item.path}
-                                to={item.path}
-                                onClick={() => setOpenMenu(null)}
-                                className="flex items-center gap-3 px-4 py-2.5 text-sm text-secondary hover:bg-[#F0FBFC] hover:text-[#018AAE] transition-colors"
-                              >
-                                <div className="w-8 h-8 rounded-lg bg-teal-50 flex items-center justify-center shrink-0">
-                                  <Icon className="w-4 h-4 text-[#018AAE]" />
-                                </div>
-                                <div className="min-w-0">
-                                  <div className="font-bold leading-tight truncate text-slate-800">{item.label}</div>
-                                  <div className="text-[11px] text-slate-500 truncate">{item.sub}</div>
-                                </div>
-                              </Link>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              );
-            })()}
+            {/* 2. Search by Department */}
+            <Link
+              to="/departments"
+              className={`${navLinkClass(activeNavKey === 'departments')} whitespace-nowrap`}
+            >
+              <span>Search by Department</span>
+            </Link>
 
-            {/* 2. About Us Dropdown */}
+            {/* 3. About Us Dropdown */}
             {(() => {
               const label = 'About Us';
               const menu = menus[label];
@@ -326,22 +251,6 @@ export const Navbar = () => {
                 </div>
               );
             })()}
-
-            {/* 3. Find a Doctor */}
-            <Link
-              to="/doctors"
-              className={`${navLinkClass(activeNavKey === 'doctors')} whitespace-nowrap`}
-            >
-              <span>Find a Doctor</span>
-            </Link>
-
-            {/* 4. Search by Department */}
-            <Link
-              to="/departments"
-              className={`${navLinkClass(activeNavKey === 'departments')} whitespace-nowrap`}
-            >
-              <span>Search by Department</span>
-            </Link>
 
             {/* 5. Quick Search */}
             <div className="relative">
@@ -616,54 +525,13 @@ export const Navbar = () => {
               )}
             </div>
 
-            {/* INTERACTIVE DROPDOWN ACCORDIONS (Speciality, About Us, Quick Search) */}
+            {/* INTERACTIVE DROPDOWN ACCORDIONS (About Us, Quick Search) */}
             <div className="space-y-2 pt-2 border-t border-slate-100">
               <div className="px-1 pb-0.5 text-[10px] font-black uppercase tracking-wider text-slate-400">
                 Menu Navigation &amp; Dropdowns
               </div>
 
-              {/* 1. Speciality Dropdown Accordion */}
-              <div className="rounded-2xl border border-slate-200/90 overflow-hidden bg-slate-50/50">
-                <button
-                  type="button"
-                  onClick={() => toggleMobileDropdown('speciality')}
-                  className="w-full flex items-center justify-between p-3.5 text-left text-sm font-bold text-slate-900 hover:bg-slate-100/80 transition-colors cursor-pointer"
-                >
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-7 h-7 rounded-lg bg-[#F0FBFC] text-[#018AAE] flex items-center justify-center font-bold">
-                      <Stethoscope className="w-4 h-4" />
-                    </div>
-                    <span>Speciality</span>
-                  </div>
-                  <ChevronDown className={`w-4 h-4 text-slate-500 transition-transform duration-200 ${mobileOpenDropdown === 'speciality' ? 'rotate-180' : ''}`} />
-                </button>
-
-                {mobileOpenDropdown === 'speciality' && (
-                  <div className="p-2 space-y-1 bg-white border-t border-slate-200/80 animate-in fade-in duration-150">
-                    {menus['Speciality'].items.map((item) => {
-                      const Icon = item.icon;
-                      return (
-                        <Link
-                          key={item.path}
-                          to={item.path}
-                          onClick={() => setMobileMenuOpen(false)}
-                          className="flex items-center gap-3 p-2.5 rounded-xl hover:bg-[#F0FBFC] text-slate-800 hover:text-[#018AAE] transition-colors"
-                        >
-                          <div className="w-7 h-7 rounded-lg bg-slate-100 flex items-center justify-center shrink-0">
-                            <Icon className="w-3.5 h-3.5 text-primary" />
-                          </div>
-                          <div>
-                            <div className="text-xs font-bold leading-tight">{item.label}</div>
-                            <div className="text-[10px] text-slate-500 leading-tight">{item.sub}</div>
-                          </div>
-                        </Link>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-
-              {/* 2. About Us Dropdown Accordion */}
+              {/* 1. About Us Dropdown Accordion */}
               <div className="rounded-2xl border border-slate-200/90 overflow-hidden bg-slate-50/50">
                 <button
                   type="button"

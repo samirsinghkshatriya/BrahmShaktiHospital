@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
+import { sanitizeInternalRedirect } from '../../config/serviceAccessConfig';
 import {
   Activity,
   User,
@@ -42,14 +43,15 @@ export const LoginPage = () => {
     // 1. Check ?redirect= URL parameter
     const searchParams = new URLSearchParams(location.search);
     const redirectParam = searchParams.get('redirect');
-    if (redirectParam) return decodeURIComponent(redirectParam);
+    if (redirectParam) return sanitizeInternalRedirect(redirectParam, '/patient/dashboard');
 
     // 2. Check location.state?.from
     if (!location.state?.from) return null;
-    if (typeof location.state.from === 'string') return location.state.from;
-    const pathname = location.state.from.pathname || '';
-    const search = location.state.from.search || '';
-    return pathname + search;
+    const raw =
+      typeof location.state.from === 'string'
+        ? location.state.from
+        : `${location.state.from.pathname || ''}${location.state.from.search || ''}`;
+    return sanitizeInternalRedirect(raw, '/patient/dashboard');
   };
 
   const from = getRedirectDest();

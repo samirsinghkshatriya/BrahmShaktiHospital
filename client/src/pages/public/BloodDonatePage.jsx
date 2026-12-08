@@ -28,6 +28,8 @@ import {
 } from 'lucide-react';
 import api from '../../services/api';
 import toast from 'react-hot-toast';
+import ServiceAccessModal from '../../components/auth/ServiceAccessModal';
+import { useServiceAccess } from '../../hooks/useServiceAccess';
 
 const BLOOD_GROUPS = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-', "Don't Know"];
 const TITLES = ['Mr', 'Mrs', 'Ms', 'Master', 'Other'];
@@ -61,6 +63,12 @@ const TIME_SLOTS = [
 ];
 
 export const BloodDonatePage = () => {
+  const serviceAccess = useServiceAccess({
+    serviceType: 'blood',
+    operation: 'blood_donation',
+    autoOpen: true,
+    cancelFallbackPath: '/blood-bank'
+  });
   // Step state: 1 = Registration, 2 = OTP Verification, 3 = Appointment Confirmation
   const [currentStep, setCurrentStep] = useState(1);
 
@@ -1089,6 +1097,7 @@ export const BloodDonatePage = () => {
         </div>
       </section>
 
+      <ServiceAccessModal {...serviceAccess.modalProps} />
     </div>
   );
 };

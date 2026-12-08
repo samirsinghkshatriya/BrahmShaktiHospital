@@ -135,6 +135,22 @@ const bloodRequestSchema = new mongoose.Schema(
     paidAt: {
       type: String,
       default: ''
+    },
+    identityId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Identity',
+      default: null,
+      index: true
+    },
+    userId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      default: null,
+      index: true
+    },
+    isGuest: {
+      type: Boolean,
+      default: true
     }
   },
   { timestamps: true }

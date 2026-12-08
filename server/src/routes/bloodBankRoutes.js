@@ -19,17 +19,19 @@ import {
   recordBloodDonation
 } from '../controllers/bloodBankController.js';
 import { verifyToken, requireRole } from '../middleware/auth.js';
+import { resolveIdentity, createRateLimiter } from '../middleware/identityMiddleware.js';
 
 const router = express.Router();
+const trackLimiter = createRateLimiter({ windowMs: 15 * 60 * 1000, max: 60 });
 
 const BLOOD_STAFF = ['admin', 'superadmin', 'blood_bank_technician'];
 
 // ---- Public: availability, donate application, request submission, payment & tracking ----
 router.get('/inventory', getBloodInventory);
-router.post('/requests', createBloodRequest);
-router.post('/requests/:requestId/payment', recordBloodRequestPayment);
-router.get('/track', trackBloodStatus);
-router.post('/donation-applications', submitDonationApplication);
+router.post('/requests', resolveIdentity({ service: 'blood', operation: 'request', createIfMissing: true }), createBloodRequest);
+router.post('/requests/:requestId/payment', resolveIdentity({ service: 'blood', operation: 'request', createIfMissing: false }), recordBloodRequestPayment);
+router.get('/track', trackLimiter, trackBloodStatus);
+router.post('/donation-applications', resolveIdentity({ service: 'blood', operation: 'donate', createIfMissing: true }), submitDonationApplication);
 
 // ---- Authorized blood bank personnel ----
 router.get('/inventory/admin', verifyToken, requireRole(...BLOOD_STAFF), getBloodInventoryAdmin);

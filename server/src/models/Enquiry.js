@@ -4,7 +4,15 @@ const enquirySchema = new mongoose.Schema(
   {
     type: {
       type: String,
-      enum: ['appointment_consultation', 'general_enquiry', 'international_patient', 'callback_request'],
+      enum: [
+        'appointment_consultation',
+        'general_enquiry',
+        'international_patient',
+        'callback_request',
+        'pharmacy_order',
+        'pharmacy_prescription',
+        'blood_availability_enquiry'
+      ],
       default: 'general_enquiry'
     },
     fullName: { type: String, required: true, trim: true },
@@ -23,6 +31,22 @@ const enquirySchema = new mongoose.Schema(
     referenceNumber: {
       type: String,
       unique: true
+    },
+    identityId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Identity',
+      default: null,
+      index: true
+    },
+    userId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      default: null,
+      index: true
+    },
+    isGuest: {
+      type: Boolean,
+      default: true
     }
   },
   { timestamps: true }

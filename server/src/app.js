@@ -21,6 +21,7 @@ import leaveRoutes from './routes/leaveRoutes.js';
 import galleryRoutes from './routes/galleryRoutes.js';
 import eventRoutes from './routes/eventRoutes.js';
 import locationGuideRoutes from './routes/locationGuideRoutes.js';
+import identityRoutes from './routes/identityRoutes.js';
 
 import { notFoundHandler, errorHandler } from './middleware/errorHandler.js';
 import { isMongoConnected } from './config/db.js';
@@ -31,9 +32,24 @@ const clientDistPath = path.resolve(__dirname, '../../client/dist');
 
 const app = express();
 
+const allowedOrigins = [
+  'http://localhost:5173',
+  'http://localhost:3000',
+  'https://bsh.curoxatech.com',
+  'https://brahm-shakti-hospital.vercel.app',
+  process.env.CLIENT_URL
+].filter(Boolean);
+
 // Middlewares
 app.use(cors({
-  origin: '*',
+  origin: (origin, callback) => {
+    // Allow non-browser / same-origin requests and explicitly whitelisted origins
+    if (!origin || allowedOrigins.includes(origin)) {
+      return callback(null, true);
+    }
+    return callback(null, false);
+  },
+  credentials: true,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization']
 }));
@@ -91,6 +107,7 @@ app.use('/api/leaves', leaveRoutes);
 app.use('/api/gallery', galleryRoutes);
 app.use('/api/events', eventRoutes);
 app.use('/api/location-guide', locationGuideRoutes);
+app.use('/api/identity', identityRoutes);
 
 // Serve static client production build if available
 if (fs.existsSync(clientDistPath)) {

@@ -1,0 +1,185 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import jwt from 'jsonwebtoken';
+
+import { isGuestAllowed, serviceAccessConfig } from '../src/config/serviceAccessConfig.js';
+import {
+  GUEST_COOKIE_NAME,
+  parseCookies,
+  generateSessionToken,
+  hashSessionToken,
+  createGuestIdentityAndSession,
+  validateGuestCookie
+} from '../src/services/identityService.js';
+import { resolveIdentity } from '../src/middleware/identityMiddleware.js';
+import { sanitizeInternalRedirect } from '../../client/src/config/serviceAccessConfig.js';
+
+const JWT_SECRET = process.env.JWT_SECRET || 'brahm_shakti_hospital_jwt_secret_key_2026_secured';
+
+function createMockRes() {
+  const cookies = {};
+  let statusCode = 200;
+  let jsonBody = null;
+  return {
+    cookies,
+    get statusCode() {
+      return statusCode;
+    },
+    get jsonBody() {
+      return jsonBody;
+    },
+    cookie(name, val, opts) {
+      cookies[name] = { val, opts };
+    },
+    clearCookie(name) {
+      delete cookies[name];
+    },
+    status(code) {
+      statusCode = code;
+      return this;
+    },
+    json(body) {
+      jsonBody = body;
+      return this;
+    }
+  };
+}
+
+test('serviceAccessConfig enforces blood/pharmacy guest access and blocks appointment guest access', () => {
+  assert.equal(serviceAccessConfig.blood.guestAllowed, true);
+  assert.equal(serviceAccessConfig.pharmacy.guestAllowed, true);
+  assert.equal(serviceAccessConfig.appointment.guestAllowed, false);
+
+  assert.equal(isGuestAllowed('blood', 'blood_request'), true);
+  assert.equal(isGuestAllowed('pharmacy', 'pharmacy_order'), true);
+  assert.equal(isGuestAllowed('appointment', 'book'), false);
+  assert.equal(isGuestAllowed('unknown_service'), false);
+});
+
+test('parseCookies, generateSessionToken, and hashSessionToken behave deterministically', () => {
+  const raw = generateSessionToken();
+  assert.equal(raw.length, 64);
+  const hash1 = hashSessionToken(raw);
+  const hash2 = hashSessionToken(raw);
+  assert.equal(hash1, hash2);
+  assert.notEqual(hash1, raw);
+
+  const parsed = parseCookies(`foo=bar; ${GUEST_COOKIE_NAME}=${encodeURIComponent(raw)}; theme=light`);
+  assert.equal(parsed[GUEST_COOKIE_NAME], raw);
+  assert.equal(parsed.foo, 'bar');
+});
+
+test('guest session creation sets HTTP-only cookie and validateGuestCookie rejects tampered tokens', async () => {
+  const res = createMockRes();
+  const { identity } = await createGuestIdentityAndSession(res);
+
+  assert.ok(identity._id);
+  assert.equal(identity.type, 'GUEST');
+  assert.ok(res.cookies[GUEST_COOKIE_NAME]);
+  assert.equal(res.cookies[GUEST_COOKIE_NAME].opts.httpOnly, true);
+
+  const rawToken = res.cookies[GUEST_COOKIE_NAME].val;
+  const validReq = { headers: { cookie: `${GUEST_COOKIE_NAME}=${rawToken}` } };
+  const validated = await validateGuestCookie(validReq);
+  assert.ok(validated);
+  assert.equal(validated.identity._id, identity._id);
+
+  const tamperedReq = { headers: { cookie: `${GUEST_COOKIE_NAME}=invalid_tampered_token` } };
+  const rejected = await validateGuestCookie(tamperedReq);
+  assert.equal(rejected, null);
+});
+
+test('resolveIdentity never downgrades invalid Bearer token to guest', async () => {
+  const middleware = resolveIdentity({ service: 'blood', operation: 'blood_request', createIfMissing: true });
+  const req = {
+    headers: { authorization: 'Bearer invalid.jwt.token' }
+  };
+  const res = createMockRes();
+  let nextCalled = false;
+
+  await middleware(req, res, () => {
+    nextCalled = true;
+  });
+
+  assert.equal(nextCalled, false);
+  assert.equal(res.statusCode, 401);
+  assert.equal(res.jsonBody.success, false);
+});
+
+test('resolveIdentity authenticates valid Bearer JWT as REGISTERED identity', async () => {
+  const token = jwt.sign(
+    { id: 'user_test_123', role: 'patient', email: 'patient@example.com', name: 'Test Patient' },
+    JWT_SECRET,
+    { expiresIn: '1h' }
+  );
+  const middleware = resolveIdentity({ service: 'blood', operation: 'blood_request', createIfMissing: true });
+  const req = { headers: { authorization: `Bearer ${token}` } };
+  const res = createMockRes();
+  let nextCalled = false;
+
+  await middleware(req, res, () => {
+    nextCalled = true;
+  });
+
+  assert.equal(nextCalled, true);
+  assert.equal(req.identityMode, 'REGISTERED');
+  assert.equal(req.identity.type, 'REGISTERED');
+  assert.equal(req.user.email, 'patient@example.com');
+});
+
+test('resolveIdentity blocks unauthenticated access to appointment service', async () => {
+  const middleware = resolveIdentity({ service: 'appointment', operation: 'book', createIfMissing: true });
+  const req = { headers: {} };
+  const res = createMockRes();
+  let nextCalled = false;
+
+  await middleware(req, res, () => {
+    nextCalled = true;
+  });
+
+  assert.equal(nextCalled, false);
+  assert.equal(res.statusCode, 401);
+});
+
+test('resolveIdentity creates and reuses guest session cookie for allowed service', async () => {
+  const middleware = resolveIdentity({ service: 'pharmacy', operation: 'pharmacy_order', createIfMissing: true });
+  const req1 = { headers: {} };
+  const res1 = createMockRes();
+  let next1 = false;
+
+  await middleware(req1, res1, () => {
+    next1 = true;
+  });
+
+  assert.equal(next1, true);
+  assert.equal(req1.identityMode, 'GUEST');
+  const cookieVal = res1.cookies[GUEST_COOKIE_NAME]?.val;
+  assert.ok(cookieVal);
+
+  const req2 = { headers: { cookie: `${GUEST_COOKIE_NAME}=${cookieVal}` } };
+  const res2 = createMockRes();
+  let next2 = false;
+
+  await middleware(req2, res2, () => {
+    next2 = true;
+  });
+
+  assert.equal(next2, true);
+  assert.equal(req2.identityMode, 'GUEST');
+  assert.equal(req2.identity._id, req1.identity._id);
+});
+
+test('sanitizeInternalRedirect blocks open redirects and allows approved internal paths', () => {
+  assert.equal(sanitizeInternalRedirect('/blood-bank/request'), '/blood-bank/request');
+  assert.equal(
+    sanitizeInternalRedirect('/pharmacy/medicines?checkout=resume'),
+    '/pharmacy/medicines?checkout=resume'
+  );
+  assert.equal(sanitizeInternalRedirect('/bookappointment'), '/bookappointment');
+
+  assert.equal(sanitizeInternalRedirect('https://evil.com/phish'), '/patient/dashboard');
+  assert.equal(sanitizeInternalRedirect('//evil.com'), '/patient/dashboard');
+  assert.equal(sanitizeInternalRedirect('javascript:alert(1)'), '/patient/dashboard');
+  assert.equal(sanitizeInternalRedirect('/\\evil.com'), '/patient/dashboard');
+  assert.equal(sanitizeInternalRedirect('/admin/secret'), '/patient/dashboard');
+});

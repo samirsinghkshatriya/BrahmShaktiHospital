@@ -41,6 +41,7 @@ import LoginPage from './pages/auth/LoginPage';
 import RegisterPage from './pages/auth/RegisterPage';
 import UnauthorizedPage from './pages/auth/UnauthorizedPage';
 import ProtectedRoute from './components/auth/ProtectedRoute';
+import GuestHistoryLinkPrompt from './components/auth/GuestHistoryLinkPrompt';
 
 // Admin Pages
 import AdminDashboardPage from './pages/admin/AdminDashboardPage';
@@ -70,6 +71,7 @@ export default function App() {
   return (
     <>
       <ScrollToTop />
+      <GuestHistoryLinkPrompt />
       <Toaster
         position="top-right"
         toastOptions={{

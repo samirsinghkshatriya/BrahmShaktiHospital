@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import ServiceAccessModal from '../../components/auth/ServiceAccessModal';
+import { useServiceAccess } from '../../hooks/useServiceAccess';
 import {
   User,
   Users,
@@ -115,6 +117,12 @@ const ComponentIcon = ({ type }) => {
 
 export const BloodRequestPage = () => {
   const navigate = useNavigate();
+  const serviceAccess = useServiceAccess({
+    serviceType: 'blood',
+    operation: 'blood_request',
+    autoOpen: true,
+    cancelFallbackPath: '/blood-bank'
+  });
 
   // Current active step: 1 = Registration, 2 = Blood Component Selection, 3 = Mobile OTP Verification
   const [currentStep, setCurrentStep] = useState(1);
@@ -2132,6 +2140,7 @@ export const BloodRequestPage = () => {
           </div>
         </div>
       )}
+      <ServiceAccessModal {...serviceAccess.modalProps} />
     </div>
   );
 };

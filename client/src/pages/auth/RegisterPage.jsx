@@ -18,6 +18,7 @@ import {
   ArrowRight
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { sanitizeInternalRedirect } from '../../config/serviceAccessConfig';
 import toast from 'react-hot-toast';
 
 export const RegisterPage = () => {
@@ -69,11 +70,16 @@ export const RegisterPage = () => {
   }, [slides.length]);
 
   const getRedirectDest = () => {
+    const searchParams = new URLSearchParams(location.search);
+    const redirectParam = searchParams.get('redirect');
+    if (redirectParam) return sanitizeInternalRedirect(redirectParam, '/patient/dashboard');
+
     if (!location.state?.from) return null;
-    if (typeof location.state.from === 'string') return location.state.from;
-    const pathname = location.state.from.pathname || '';
-    const search = location.state.from.search || '';
-    return pathname + search;
+    const raw =
+      typeof location.state.from === 'string'
+        ? location.state.from
+        : `${location.state.from.pathname || ''}${location.state.from.search || ''}`;
+    return sanitizeInternalRedirect(raw, '/patient/dashboard');
   };
 
   const from = getRedirectDest();

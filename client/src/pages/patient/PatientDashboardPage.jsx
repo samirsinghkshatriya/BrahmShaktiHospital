@@ -25,7 +25,10 @@ import {
   ChevronRight,
   Download,
   Building2,
-  ExternalLink
+  ExternalLink,
+  Droplet,
+  Pill,
+  Link2
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import api from '../../services/api';
@@ -36,11 +39,22 @@ export const PatientDashboardPage = () => {
   const navigate = useNavigate();
 
   // Active navigation tab matching screenshot:
-  // 'dashboard' | 'appointments' | 'payments' | 'labs' | 'support'
+  // 'dashboard' | 'appointments' | 'payments' | 'services' | 'labs' | 'support'
   const [activeTab, setActiveTab] = useState('dashboard');
 
   const [appointments, setAppointments] = useState([]);
   const [invoices, setInvoices] = useState([]);
+  const [serviceHistory, setServiceHistory] = useState({
+    bloodRequests: [],
+    bloodDonations: [],
+    pharmacyOrders: []
+  });
+  const [recoverForm, setRecoverForm] = useState({
+    serviceModule: 'blood_request',
+    referenceId: '',
+    phone: ''
+  });
+  const [recovering, setRecovering] = useState(false);
   const [loading, setLoading] = useState(true);
 
   // Reschedule modal state
@@ -55,15 +69,23 @@ export const PatientDashboardPage = () => {
   const [supportMessage, setSupportMessage] = useState('');
   const [supportSending, setSupportSending] = useState(false);
 
-  // Fetch appointments and billing for this patient
+  // Fetch appointments, billing, and linked Blood/Pharmacy history for this patient
   const fetchPatientData = async () => {
     try {
-      const [aptRes, invRes] = await Promise.all([
+      const [aptRes, invRes, histRes] = await Promise.all([
         api.get('/appointments').catch(() => ({ data: { success: false, data: [] } })),
-        api.get('/billing/invoices').catch(() => ({ data: { success: false, data: [] } }))
+        api.get('/billing/invoices').catch(() => ({ data: { success: false, data: [] } })),
+        api.get('/identity/my-history').catch(() => ({ data: { success: false, data: null } }))
       ]);
       if (aptRes.data?.success) setAppointments(aptRes.data.data || []);
       if (invRes.data?.success) setInvoices(invRes.data.data || []);
+      if (histRes.data?.success && histRes.data?.data) {
+        setServiceHistory({
+          bloodRequests: histRes.data.data.bloodRequests || [],
+          bloodDonations: histRes.data.data.bloodDonations || [],
+          pharmacyOrders: histRes.data.data.pharmacyOrders || []
+        });
+      }
     } catch (err) {
       console.error('Error fetching patient portal data:', err);
     } finally {
@@ -73,7 +95,37 @@ export const PatientDashboardPage = () => {
 
   useEffect(() => {
     fetchPatientData();
+    const onLinked = () => fetchPatientData();
+    window.addEventListener('bsh:history-linked', onLinked);
+    return () => window.removeEventListener('bsh:history-linked', onLinked);
   }, []);
+
+  const handleRecoverClaim = async (e) => {
+    e.preventDefault();
+    if (!recoverForm.referenceId.trim() || !recoverForm.phone.trim()) {
+      toast.error('Please enter both Reference ID and registered/submitted Mobile Number.');
+      return;
+    }
+    setRecovering(true);
+    try {
+      const res = await api.post('/identity/recover-claim', {
+        serviceModule: recoverForm.serviceModule,
+        referenceId: recoverForm.referenceId.trim(),
+        phone: recoverForm.phone.trim()
+      });
+      if (res.data?.success) {
+        toast.success(res.data?.message || 'Transaction linked to your account.');
+        setRecoverForm((prev) => ({ ...prev, referenceId: '' }));
+        await fetchPatientData();
+      } else {
+        toast.error(res.data?.message || 'Could not recover transaction.');
+      }
+    } catch (err) {
+      toast.error(err?.response?.data?.message || 'No matching unclaimed transaction found.');
+    } finally {
+      setRecovering(false);
+    }
+  };
 
   const loadSlots = async (doctorId, date) => {
     if (!doctorId || !date) return;
@@ -275,6 +327,20 @@ export const PatientDashboardPage = () => {
               >
                 <CreditCard className="w-4 h-4 shrink-0" />
                 <span>Payment History</span>
+              </button>
+
+              {/* 3b. Blood & Pharmacy Activity Tab */}
+              <button
+                type="button"
+                onClick={() => setActiveTab('services')}
+                className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-xs sm:text-sm font-bold transition-all text-left cursor-pointer ${
+                  activeTab === 'services'
+                    ? 'bg-[#018AAE] text-white shadow-sm'
+                    : 'text-slate-700 hover:bg-slate-100'
+                }`}
+              >
+                <Droplet className="w-4 h-4 shrink-0" />
+                <span>Blood &amp; Pharmacy</span>
               </button>
 
               {/* 4. Lab Reports Tab */}
@@ -789,6 +855,204 @@ export const PatientDashboardPage = () => {
                     </button>
                   </div>
                 </form>
+              </div>
+            )}
+
+            {/* ================= TAB: BLOOD & PHARMACY ACTIVITY ================= */}
+            {activeTab === 'services' && (
+              <div className="space-y-6">
+                <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-5 sm:p-6 space-y-5">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100">
+                    <div>
+                      <h2 className="text-base sm:text-lg font-black text-slate-900">
+                        Blood &amp; Pharmacy Activity
+                      </h2>
+                      <p className="text-xs text-slate-500 mt-0.5">
+                        Your registered and linked guest requests, donations, and pharmacy orders.
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Link
+                        to="/blood-bank/request"
+                        className="px-3 py-1.5 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100 text-xs font-bold transition-colors"
+                      >
+                        + Blood Request
+                      </Link>
+                      <Link
+                        to="/pharmacy/medicines"
+                        className="px-3 py-1.5 rounded-lg bg-[#E6F7FA] text-[#018AAE] hover:bg-[#D4F1F6] text-xs font-bold transition-colors"
+                      >
+                        + Order Medicines
+                      </Link>
+                    </div>
+                  </div>
+
+                  {/* Blood Requests */}
+                  <div className="space-y-2.5">
+                    <h3 className="text-xs font-black uppercase tracking-wider text-slate-600 flex items-center gap-1.5">
+                      <Droplet className="w-3.5 h-3.5 text-rose-600" />
+                      <span>Blood Requests ({serviceHistory.bloodRequests.length})</span>
+                    </h3>
+                    {serviceHistory.bloodRequests.length === 0 ? (
+                      <p className="text-xs text-slate-500 bg-slate-50 rounded-xl p-3 border border-slate-100">
+                        No blood requests found on this account yet.
+                      </p>
+                    ) : (
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                        {serviceHistory.bloodRequests.map((req) => (
+                          <div key={req._id} className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/70 space-y-1.5">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-xs font-black text-slate-900">
+                                {req.requestId || 'Blood Request'}
+                              </span>
+                              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200">
+                                {req.bloodGroup} · {req.units || 1} unit(s)
+                              </span>
+                            </div>
+                            <div className="text-xs text-slate-600">
+                              Patient: <span className="font-semibold text-slate-800">{req.patientName || 'N/A'}</span>
+                            </div>
+                            <div className="flex items-center justify-between text-[11px] text-slate-500 pt-1">
+                              <span>Status: <strong className="text-slate-700">{req.status || 'Pending'}</strong></span>
+                              <span>{req.createdAt ? new Date(req.createdAt).toLocaleDateString('en-IN') : ''}</span>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Blood Donations */}
+                  <div className="space-y-2.5">
+                    <h3 className="text-xs font-black uppercase tracking-wider text-slate-600 flex items-center gap-1.5">
+                      <Activity className="w-3.5 h-3.5 text-emerald-600" />
+                      <span>Blood Donations ({serviceHistory.bloodDonations.length})</span>
+                    </h3>
+                    {serviceHistory.bloodDonations.length === 0 ? (
+                      <p className="text-xs text-slate-500 bg-slate-50 rounded-xl p-3 border border-slate-100">
+                        No blood donation registrations found on this account yet.
+                      </p>
+                    ) : (
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                        {serviceHistory.bloodDonations.map((don) => (
+                          <div key={don._id} className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/70 space-y-1.5">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-xs font-black text-slate-900">
+                                {don.confirmationId || 'Donation'}
+                              </span>
+                              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                {don.bloodGroup || 'Donor'}
+                              </span>
+                            </div>
+                            <div className="text-xs text-slate-600">
+                              Centre: <span className="font-semibold text-slate-800">{don.donationCentre || 'Main Blood Bank'}</span>
+                            </div>
+                            <div className="flex items-center justify-between text-[11px] text-slate-500 pt-1">
+                              <span>Status: <strong className="text-slate-700">{don.status || 'Scheduled'}</strong></span>
+                              <span>{don.preferredDate || (don.createdAt ? new Date(don.createdAt).toLocaleDateString('en-IN') : '')}</span>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Pharmacy Orders */}
+                  <div className="space-y-2.5">
+                    <h3 className="text-xs font-black uppercase tracking-wider text-slate-600 flex items-center gap-1.5">
+                      <Pill className="w-3.5 h-3.5 text-[#018AAE]" />
+                      <span>Pharmacy Orders &amp; Prescriptions ({serviceHistory.pharmacyOrders.length})</span>
+                    </h3>
+                    {serviceHistory.pharmacyOrders.length === 0 ? (
+                      <p className="text-xs text-slate-500 bg-slate-50 rounded-xl p-3 border border-slate-100">
+                        No pharmacy orders or prescriptions found on this account yet.
+                      </p>
+                    ) : (
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                        {serviceHistory.pharmacyOrders.map((ord) => (
+                          <div key={ord._id} className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/70 space-y-1.5">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-xs font-black text-slate-900">
+                                {ord.type === 'pharmacy_prescription' ? 'Prescription Upload' : 'Medicine Order'}
+                              </span>
+                              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#E6F7FA] text-[#018AAE] border border-[#B6EEF6]">
+                                {ord.status || 'Pending'}
+                              </span>
+                            </div>
+                            <div className="text-xs text-slate-600 line-clamp-2">
+                              {ord.message || 'Pharmacy service request'}
+                            </div>
+                            <div className="flex items-center justify-between text-[11px] text-slate-500 pt-1">
+                              <span>Ref: <strong className="text-slate-700">{String(ord._id).slice(-8).toUpperCase()}</strong></span>
+                              <span>{ord.createdAt ? new Date(ord.createdAt).toLocaleDateString('en-IN') : ''}</span>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Cross-Device / Cleared Cookie Recovery */}
+                <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-5 sm:p-6 space-y-4">
+                  <div className="flex items-start gap-3">
+                    <div className="w-9 h-9 rounded-xl bg-[#E6F7FA] text-[#018AAE] flex items-center justify-center shrink-0">
+                      <Link2 className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <h3 className="text-sm font-black text-slate-900">
+                        Recover a Previous Guest Transaction
+                      </h3>
+                      <p className="text-xs text-slate-500 mt-0.5">
+                        Submitted a Blood or Pharmacy request from another device or cleared browser cookies? Verify with your Reference ID and mobile number to link it securely.
+                      </p>
+                    </div>
+                  </div>
+                  <form onSubmit={handleRecoverClaim} className="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
+                    <div>
+                      <label className="text-[11px] font-bold text-slate-600 block mb-1">Service Type</label>
+                      <select
+                        value={recoverForm.serviceModule}
+                        onChange={(e) => setRecoverForm((p) => ({ ...p, serviceModule: e.target.value }))}
+                        className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-800 bg-white focus:border-[#018AAE] focus:outline-hidden"
+                      >
+                        <option value="blood_request">Blood Request</option>
+                        <option value="blood_donation">Blood Donation</option>
+                        <option value="pharmacy">Pharmacy Order / Rx</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="text-[11px] font-bold text-slate-600 block mb-1">Reference / Request ID</label>
+                      <input
+                        type="text"
+                        required
+                        value={recoverForm.referenceId}
+                        onChange={(e) => setRecoverForm((p) => ({ ...p, referenceId: e.target.value }))}
+                        placeholder="e.g. REQ-2026-001"
+                        className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-800 focus:border-[#018AAE] focus:outline-hidden"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-[11px] font-bold text-slate-600 block mb-1">Mobile Number</label>
+                      <input
+                        type="tel"
+                        required
+                        value={recoverForm.phone}
+                        onChange={(e) => setRecoverForm((p) => ({ ...p, phone: e.target.value }))}
+                        placeholder="10-digit mobile"
+                        className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-800 focus:border-[#018AAE] focus:outline-hidden"
+                      />
+                    </div>
+                    <button
+                      type="submit"
+                      disabled={recovering}
+                      className="px-4 py-2 rounded-xl bg-[#018AAE] hover:bg-[#007595] text-white text-xs font-bold shadow-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60"
+                    >
+                      {recovering ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Link2 className="w-3.5 h-3.5" />}
+                      <span>Verify &amp; Link</span>
+                    </button>
+                  </form>
+                </div>
               </div>
             )}
           </div>
