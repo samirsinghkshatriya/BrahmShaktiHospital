@@ -20,7 +20,7 @@ export default function GuestHistoryLinkPrompt() {
     }
 
     try {
-      if (sessionStorage.getItem(DECLINED_KEY) === 'true') return;
+      if (sessionStorage.getItem(DECLINED_KEY)) return;
     } catch {
       // ignore storage errors
     }

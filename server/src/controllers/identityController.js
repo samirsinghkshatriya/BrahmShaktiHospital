@@ -15,6 +15,10 @@ import {
   inMemoryIdentities,
   inMemoryGuestSessions
 } from '../services/identityService.js';
+import {
+  findEligibleFamilyRecordsForUser,
+  linkEligibleFamilyRecordsToUser
+} from './familyController.js';
 
 const normalizePhone10 = (val = '') => String(val).replace(/\D/g, '').slice(-10);
 const normalizeEmail = (val = '') => String(val).trim().toLowerCase();
@@ -65,31 +69,47 @@ export const initGuestSession = async (req, res, next) => {
 export const getEligibleGuestHistory = async (req, res, next) => {
   try {
     const valid = await validateGuestCookie(req);
-    if (!valid) {
-      return res.status(200).json({
-        success: true,
-        hasEligibleHistory: false,
-        counts: { bloodRequests: 0, bloodDonations: 0, pharmacyOrders: 0, total: 0 }
-      });
-    }
+    const eligibleFamily = await findEligibleFamilyRecordsForUser(req.user);
 
-    const guestIdentityId = valid.identity._id;
     let bloodRequests = 0;
     let bloodDonations = 0;
     let pharmacyOrders = 0;
+    const familyMemberIdentityIds = eligibleFamily
+      .map((f) => f.memberIdentityId)
+      .filter(Boolean);
 
     if (isMongoConnected) {
-      [bloodRequests, bloodDonations, pharmacyOrders] = await Promise.all([
-        BloodRequest.countDocuments({ identityId: guestIdentityId }),
-        BloodDonation.countDocuments({ identityId: guestIdentityId }),
-        Enquiry.countDocuments({
-          identityId: guestIdentityId,
-          type: { $in: ['pharmacy_order', 'pharmacy_prescription'] }
-        })
-      ]);
+      const orIdentityIds = [];
+      if (valid?.identity?._id) orIdentityIds.push(valid.identity._id);
+      for (const fid of familyMemberIdentityIds) orIdentityIds.push(fid);
+
+      if (orIdentityIds.length > 0) {
+        [bloodRequests, bloodDonations, pharmacyOrders] = await Promise.all([
+          BloodRequest.countDocuments({
+            $or: [
+              { identityId: { $in: orIdentityIds } },
+              { patientIdentityId: { $in: orIdentityIds } }
+            ]
+          }),
+          BloodDonation.countDocuments({
+            $or: [
+              { identityId: { $in: orIdentityIds } },
+              { patientIdentityId: { $in: orIdentityIds } }
+            ]
+          }),
+          Enquiry.countDocuments({
+            type: { $in: ['pharmacy_order', 'pharmacy_prescription'] },
+            $or: [
+              { identityId: { $in: orIdentityIds } },
+              { patientIdentityId: { $in: orIdentityIds } }
+            ]
+          })
+        ]);
+      }
     }
 
-    const total = bloodRequests + bloodDonations + pharmacyOrders;
+    const familyProfiles = eligibleFamily.length;
+    const total = bloodRequests + bloodDonations + pharmacyOrders + familyProfiles;
 
     return res.status(200).json({
       success: true,
@@ -98,6 +118,7 @@ export const getEligibleGuestHistory = async (req, res, next) => {
         bloodRequests,
         bloodDonations,
         pharmacyOrders,
+        familyProfiles,
         total
       }
     });
@@ -122,12 +143,18 @@ export const linkGuestHistory = async (req, res, next) => {
     }
 
     const valid = await validateGuestCookie(req);
+    const familyLinkResult = await linkEligibleFamilyRecordsToUser(req.user);
+
     if (!valid) {
       clearGuestCookie(res);
       return res.status(200).json({
         success: true,
-        linked: false,
-        message: 'No active guest session to link.'
+        linked: familyLinkResult.linkedMembers > 0,
+        linkedMembers: familyLinkResult.linkedMembers,
+        message:
+          familyLinkResult.linkedMembers > 0
+            ? 'Your family-member guest records have been securely linked to your account.'
+            : 'No active guest session to link.'
       });
     }
 
@@ -397,6 +424,7 @@ export const getMyUnifiedHistory = async (req, res, next) => {
       BloodRequest.find({
         $or: [
           { identityId: { $in: identityIds } },
+          { patientIdentityId: { $in: identityIds } },
           { userId },
           ...(claimedReqIds.length > 0 ? [{ requestId: { $in: claimedReqIds } }] : [])
         ]
@@ -405,6 +433,7 @@ export const getMyUnifiedHistory = async (req, res, next) => {
       BloodDonation.find({
         $or: [
           { identityId: { $in: identityIds } },
+          { patientIdentityId: { $in: identityIds } },
           { userId },
           ...(claimedDonIds.length > 0 ? [{ donationId: { $in: claimedDonIds } }] : [])
         ]
@@ -414,6 +443,7 @@ export const getMyUnifiedHistory = async (req, res, next) => {
         type: { $in: ['pharmacy_order', 'pharmacy_prescription'] },
         $or: [
           { identityId: { $in: identityIds } },
+          { patientIdentityId: { $in: identityIds } },
           { userId },
           ...(claimedPharmIds.length > 0 ? [{ referenceNumber: { $in: claimedPharmIds } }] : [])
         ]

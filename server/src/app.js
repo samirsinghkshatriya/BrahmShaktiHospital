@@ -22,6 +22,7 @@ import galleryRoutes from './routes/galleryRoutes.js';
 import eventRoutes from './routes/eventRoutes.js';
 import locationGuideRoutes from './routes/locationGuideRoutes.js';
 import identityRoutes from './routes/identityRoutes.js';
+import familyRoutes from './routes/familyRoutes.js';
 
 import { notFoundHandler, errorHandler } from './middleware/errorHandler.js';
 import { isMongoConnected } from './config/db.js';
@@ -103,6 +104,7 @@ app.use('/api/reports', reportRoutes);
 app.use('/api/news', newsRoutes);
 app.use('/api/enquiries', enquiryRoutes);
 app.use('/api/lab-reports', labReportRoutes);
+app.use('/api/family', familyRoutes);
 app.use('/api/leaves', leaveRoutes);
 app.use('/api/gallery', galleryRoutes);
 app.use('/api/events', eventRoutes);

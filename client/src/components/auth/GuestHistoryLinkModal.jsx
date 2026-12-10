@@ -82,7 +82,8 @@ export const GuestHistoryLinkModal = ({
             <div className="p-3.5 rounded-2xl bg-[#F0FBFC] border border-[#CBEFF8] text-xs text-[#0B2545] flex items-center gap-2.5">
               <ShieldCheck className="w-4 h-4 text-[#018AAE] shrink-0" />
               <span className="font-bold">
-                {counts.total} eligible guest {counts.total === 1 ? 'record' : 'records'} detected for this browser session.
+                {counts.total} eligible {counts.total === 1 ? 'record' : 'records'} detected
+                {counts.familyProfiles > 0 ? ' (including family-member guest records).' : ' for this browser session.'}
               </span>
             </div>
           )}

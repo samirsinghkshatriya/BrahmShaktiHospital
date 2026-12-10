@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import ServiceAccessModal from '../../components/auth/ServiceAccessModal';
 import { useServiceAccess } from '../../hooks/useServiceAccess';
+import OnBehalfSelector from '../../components/patient/OnBehalfSelector';
 import {
   User,
   Users,
@@ -126,6 +127,25 @@ export const BloodRequestPage = () => {
 
   // Current active step: 1 = Registration, 2 = Blood Component Selection, 3 = Mobile OTP Verification
   const [currentStep, setCurrentStep] = useState(1);
+  const [selectedFamilyMemberId, setSelectedFamilyMemberId] = useState('');
+
+  const handleSelectFamilyMember = (member) => {
+    if (!member) {
+      setSelectedFamilyMemberId('');
+      return;
+    }
+    setSelectedFamilyMemberId(member._id);
+    setFormData((prev) => ({
+      ...prev,
+      patientName: member.name || prev.patientName,
+      relationship: member.relationship || prev.relationship,
+      bloodGroup: member.bloodGroup || prev.bloodGroup,
+      patientAge: member.age ? String(member.age) : prev.patientAge,
+      gender: member.gender || prev.gender,
+      requesterPhone: prev.requesterPhone || member.phone || '',
+      email: prev.email || member.email || ''
+    }));
+  };
 
   const [formData, setFormData] = useState({
     requesterName: '',
@@ -343,6 +363,7 @@ export const BloodRequestPage = () => {
         contactPhone: cleanPhone,
         email: formData.email,
         requiredDate: formData.requiredDate,
+        familyMemberId: selectedFamilyMemberId || undefined,
         notes: `Required Date: ${formData.requiredDate} | Estimated Total: ₹${totalAmount}`
       };
 
@@ -1174,6 +1195,11 @@ export const BloodRequestPage = () => {
                     <span>Requester &amp; Patient Registration</span>
                   </div>
                 </div>
+
+                <OnBehalfSelector
+                  selectedMemberId={selectedFamilyMemberId}
+                  onSelectMember={handleSelectFamilyMember}
+                />
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2.5">
                   <div>

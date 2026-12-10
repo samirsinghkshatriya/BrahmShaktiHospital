@@ -33,6 +33,7 @@ import {
 import { useAuth } from '../../context/AuthContext';
 import api from '../../services/api';
 import toast from 'react-hot-toast';
+import ProfileAndFamilySection from '../../components/patient/ProfileAndFamilySection';
 
 export const PatientDashboardPage = () => {
   const { user, logout } = useAuth();
@@ -254,7 +255,12 @@ export const PatientDashboardPage = () => {
           {/* Right: Patient Badge + Logout Button */}
           <div className="flex items-center gap-3">
             {/* Patient Badge Pill */}
-            <div className="bg-slate-50 border border-slate-200 rounded-2xl py-1.5 px-3 flex items-center gap-2.5 shadow-2xs">
+            <button
+              type="button"
+              onClick={() => setActiveTab('profile')}
+              title="Open My Profile & Family"
+              className="bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-2xl py-1.5 px-3 flex items-center gap-2.5 shadow-2xs transition-colors cursor-pointer"
+            >
               <div className="w-8 h-8 rounded-full bg-[#018AAE] text-white flex items-center justify-center font-bold text-xs shrink-0">
                 {avatarLetter}
               </div>
@@ -266,7 +272,7 @@ export const PatientDashboardPage = () => {
                   Reg No: <span className="font-mono text-[#018AAE]">{patientUhid}</span>
                 </div>
               </div>
-            </div>
+            </button>
 
             {/* Logout Button */}
             <button
@@ -299,6 +305,20 @@ export const PatientDashboardPage = () => {
               >
                 <LayoutDashboard className="w-4 h-4 shrink-0" />
                 <span>Dashboard</span>
+              </button>
+
+              {/* 1b. My Profile & Family Tab */}
+              <button
+                type="button"
+                onClick={() => setActiveTab('profile')}
+                className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-xs sm:text-sm font-bold transition-all text-left cursor-pointer ${
+                  activeTab === 'profile'
+                    ? 'bg-[#018AAE] text-white shadow-sm'
+                    : 'text-slate-700 hover:bg-slate-100'
+                }`}
+              >
+                <User className="w-4 h-4 shrink-0" />
+                <span>My Profile &amp; Family</span>
               </button>
 
               {/* 2. Appointment History Tab */}
@@ -856,6 +876,11 @@ export const PatientDashboardPage = () => {
                   </div>
                 </form>
               </div>
+            )}
+
+            {/* ================= TAB: MY PROFILE & FAMILY ================= */}
+            {activeTab === 'profile' && (
+              <ProfileAndFamilySection onProfileUpdated={() => fetchPatientData()} />
             )}
 
             {/* ================= TAB: BLOOD & PHARMACY ACTIVITY ================= */}

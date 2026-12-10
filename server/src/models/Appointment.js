@@ -132,7 +132,27 @@ const appointmentSchema = new mongoose.Schema(
         duration: String,
         instructions: String
       }
-    ]
+    ],
+    patientIdentityId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Identity',
+      default: null,
+      index: true
+    },
+    familyMemberId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'FamilyMember',
+      default: null,
+      index: true
+    },
+    requestedForName: {
+      type: String,
+      default: ''
+    },
+    requestedForRelationship: {
+      type: String,
+      default: ''
+    }
   },
   { timestamps: true }
 );

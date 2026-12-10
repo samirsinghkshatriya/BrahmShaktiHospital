@@ -1,5 +1,6 @@
 import { Enquiry } from '../models/Enquiry.js';
 import { isMongoConnected } from '../config/db.js';
+import { resolveFamilyMemberForUser } from './familyController.js';
 
 // In-memory store fallback if MongoDB is not connected
 const demonstrationEnquiries = [];
@@ -17,7 +18,8 @@ export const createEnquiry = async (req, res, next) => {
       doctorName,
       preferredDate,
       country = 'India',
-      message
+      message,
+      familyMemberId
     } = req.body;
 
     const contactName = (fullName || name || '').trim();
@@ -40,6 +42,10 @@ export const createEnquiry = async (req, res, next) => {
 
     const referenceNumber = `BSH-${Date.now().toString().slice(-6)}-${Math.floor(100 + Math.random() * 900)}`;
 
+    const familyMeta = req.user && familyMemberId
+      ? await resolveFamilyMemberForUser(req.user._id || req.user.id, familyMemberId)
+      : null;
+
     const enquiryPayload = {
       type,
       fullName: contactName,
@@ -55,6 +61,10 @@ export const createEnquiry = async (req, res, next) => {
       identityId: req.identity?._id || null,
       userId: req.user?._id || req.user?.id || null,
       isGuest: req.identityMode !== 'REGISTERED',
+      patientIdentityId: familyMeta?.patientIdentityId || null,
+      familyMemberId: familyMeta?.familyMemberId || null,
+      requestedForName: familyMeta?.requestedForName || '',
+      requestedForRelationship: familyMeta?.requestedForRelationship || '',
       createdAt: new Date()
     };
 

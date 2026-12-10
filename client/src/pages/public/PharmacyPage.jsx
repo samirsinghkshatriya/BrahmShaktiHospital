@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import ServiceAccessModal from '../../components/auth/ServiceAccessModal';
 import { useServiceAccess } from '../../hooks/useServiceAccess';
+import OnBehalfSelector from '../../components/patient/OnBehalfSelector';
 import {
   Search,
   ShieldCheck,
@@ -222,6 +223,35 @@ export const PharmacyPage = ({ mode = 'landing' }) => {
   });
   const [rxSubmitting, setRxSubmitting] = useState(false);
   const [rxSubmitted, setRxSubmitted] = useState(false);
+  const [selectedFamilyMemberId, setSelectedFamilyMemberId] = useState('');
+
+  const handleSelectFamilyMember = (member) => {
+    if (!member) {
+      setSelectedFamilyMemberId('');
+      return;
+    }
+    setSelectedFamilyMemberId(member._id);
+    const parts = String(member.name || '').trim().split(/\s+/);
+    const firstName = parts[0] || '';
+    const lastName = parts.slice(1).join(' ') || '';
+
+    setCheckoutForm((prev) => ({
+      ...prev,
+      firstName: firstName || prev.firstName,
+      lastName: lastName || prev.lastName,
+      phone: member.phone || prev.phone,
+      email: member.email || prev.email,
+      bloodGroup: member.bloodGroup || prev.bloodGroup
+    }));
+    setRxForm((prev) => ({
+      ...prev,
+      firstName: firstName || prev.firstName,
+      lastName: lastName || prev.lastName,
+      phone: member.phone || prev.phone,
+      email: member.email || prev.email,
+      bloodGroup: member.bloodGroup || prev.bloodGroup
+    }));
+  };
 
   // Patient Details & Checkout Modal State (UPI Online + Email OTP Verification)
   const [checkoutModalOpen, setCheckoutModalOpen] = useState(false);
@@ -477,6 +507,7 @@ export const PharmacyPage = ({ mode = 'landing' }) => {
         phone: checkoutForm.phone.trim(),
         email: cleanEmail,
         type: 'pharmacy_order',
+        familyMemberId: selectedFamilyMemberId || undefined,
         message: `Pharmacy Order | Payment: UPI Online (Verified) | Total: ₹${totalOrderAmount.toFixed(2)} | Blood Group: ${checkoutForm.bloodGroup} | Aadhaar: ${checkoutForm.aadhaar} | Pin: ${checkoutForm.pinCode} | Address: ${checkoutForm.address} | Items: ${medSummary}`
       }).catch(() => null);
 
@@ -659,6 +690,7 @@ export const PharmacyPage = ({ mode = 'landing' }) => {
         phone: rxForm.phone.trim(),
         email: cleanEmail,
         type: 'pharmacy_prescription',
+        familyMemberId: selectedFamilyMemberId || undefined,
         message: `Prescription Upload (${rxForm.fileName}) | Blood Group: ${rxForm.bloodGroup} | Aadhaar: ${rxForm.aadhaar} | Address: ${rxForm.address}, ${rxForm.state} - ${rxForm.pinCode}`
       }).catch(() => null);
 
@@ -1405,6 +1437,10 @@ export const PharmacyPage = ({ mode = 'landing' }) => {
 
                     {/* Patient Information */}
                     <div className="space-y-3">
+                      <OnBehalfSelector
+                        selectedMemberId={selectedFamilyMemberId}
+                        onSelectMember={handleSelectFamilyMember}
+                      />
                       <div className="flex items-center gap-2 text-sm font-black text-[#0B2545]">
                         <User className="w-4 h-4 text-[#018AAE]" />
                         <span>Patient Information</span>
@@ -2043,6 +2079,10 @@ export const PharmacyPage = ({ mode = 'landing' }) => {
                 <div className="grid grid-cols-1 md:grid-cols-12 gap-5">
                   {/* Left Column: Patient Information */}
                   <div className="md:col-span-6 bg-[#F7FBFE] rounded-2xl border border-slate-200/80 p-4 space-y-3">
+                    <OnBehalfSelector
+                      selectedMemberId={selectedFamilyMemberId}
+                      onSelectMember={handleSelectFamilyMember}
+                    />
                     <div className="flex items-center gap-2 text-sm font-black text-[#0B2545] pb-1.5 border-b border-slate-200/70">
                       <User className="w-4 h-4 text-[#018AAE]" />
                       <span>Patient Information</span>

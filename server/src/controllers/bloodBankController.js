@@ -4,6 +4,7 @@ import BloodDonation from '../models/BloodDonation.js';
 import BloodInventoryTransaction from '../models/BloodInventoryTransaction.js';
 import { isMongoConnected } from '../config/db.js';
 import { bloodInventoryData, bloodRequestsData, bloodDonationsData } from '../data/seedData.js';
+import { resolveFamilyMemberForUser } from './familyController.js';
 
 let inMemoryInventory = [...bloodInventoryData];
 let inMemoryRequests = [...bloodRequestsData];
@@ -320,12 +321,17 @@ export const createBloodRequest = async (req, res, next) => {
     const {
       requesterName, email, requiredDate,
       patientName, patientAge, patientGender, hospitalName, wardOrDepartment, prescribingDoctor,
-      bloodGroup, component, unitsNeeded, urgency, contactPhone, notes, prescriptionDocUrl
+      bloodGroup, component, unitsNeeded, urgency, contactPhone, notes, prescriptionDocUrl,
+      familyMemberId
     } = req.body;
 
     if (!patientName || !bloodGroup || !contactPhone) {
       return res.status(400).json({ success: false, message: 'Patient name, blood group, and contact phone are required.' });
     }
+
+    const familyMeta = req.user && familyMemberId
+      ? await resolveFamilyMemberForUser(req.user._id || req.user.id, familyMemberId)
+      : null;
 
     const requestId = `BSH-BR-${new Date().getFullYear()}-${random4()}`;
     const newReq = {
@@ -350,7 +356,11 @@ export const createBloodRequest = async (req, res, next) => {
       notes: notes || '',
       identityId: req.identity?._id || null,
       userId: req.user?._id || req.user?.id || null,
-      isGuest: req.identityMode !== 'REGISTERED'
+      isGuest: req.identityMode !== 'REGISTERED',
+      patientIdentityId: familyMeta?.patientIdentityId || null,
+      familyMemberId: familyMeta?.familyMemberId || null,
+      requestedForName: familyMeta?.requestedForName || '',
+      requestedForRelationship: familyMeta?.requestedForRelationship || ''
     };
 
     if (isMongoConnected) {

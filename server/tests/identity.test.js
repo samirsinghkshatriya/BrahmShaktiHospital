@@ -9,8 +9,15 @@ import {
   generateSessionToken,
   hashSessionToken,
   createGuestIdentityAndSession,
-  validateGuestCookie
+  validateGuestCookie,
+  inMemoryIdentities
 } from '../src/services/identityService.js';
+import {
+  addFamilyMember,
+  resolveFamilyMemberForUser,
+  findEligibleFamilyRecordsForUser,
+  linkEligibleFamilyRecordsToUser
+} from '../src/controllers/familyController.js';
 import { resolveIdentity } from '../src/middleware/identityMiddleware.js';
 import { sanitizeInternalRedirect } from '../../client/src/config/serviceAccessConfig.js';
 
@@ -182,4 +189,62 @@ test('sanitizeInternalRedirect blocks open redirects and allows approved interna
   assert.equal(sanitizeInternalRedirect('javascript:alert(1)'), '/patient/dashboard');
   assert.equal(sanitizeInternalRedirect('/\\evil.com'), '/patient/dashboard');
   assert.equal(sanitizeInternalRedirect('/admin/secret'), '/patient/dashboard');
+});
+
+test('family member creation assigns centralized guest identity and enforces ownership', async () => {
+  const req = {
+    user: { id: 'owner_user_1', email: 'owner@example.com', name: 'Owner User', role: 'patient' },
+    body: {
+      name: 'Ramesh Patel',
+      relationship: 'Father',
+      phone: '9876543210',
+      email: 'ramesh.patel@example.com',
+      bloodGroup: 'B+',
+      age: 62,
+      gender: 'Male'
+    }
+  };
+  const res = createMockRes();
+  await addFamilyMember(req, res);
+
+  assert.equal(res.statusCode, 201);
+  assert.equal(res.jsonBody.success, true);
+  const member = res.jsonBody.data;
+  assert.ok(member._id);
+  assert.ok(member.memberIdentityId);
+
+  const memberIdentity = inMemoryIdentities.get(String(member.memberIdentityId));
+  assert.equal(memberIdentity.type, 'GUEST');
+  assert.equal(memberIdentity.userId, null);
+
+  // Owner can resolve member for on-behalf request
+  const resolved = await resolveFamilyMemberForUser('owner_user_1', member._id);
+  assert.ok(resolved);
+  assert.equal(resolved.patientIdentityId, member.memberIdentityId);
+  assert.equal(resolved.requestedForName, 'Ramesh Patel');
+
+  // Unrelated user cannot resolve another user's family member (IDOR protection)
+  const blocked = await resolveFamilyMemberForUser('other_user_999', member._id);
+  assert.equal(blocked, null);
+
+  // When Ramesh later registers an individual account, his guest identity links cleanly
+  const newIndividualUser = {
+    id: 'ramesh_user_2',
+    email: 'ramesh.patel@example.com',
+    phone: '9876543210',
+    role: 'patient'
+  };
+  const eligible = await findEligibleFamilyRecordsForUser(newIndividualUser);
+  assert.equal(eligible.length, 1);
+
+  const linkRes = await linkEligibleFamilyRecordsToUser(newIndividualUser);
+  assert.equal(linkRes.linkedMembers, 1);
+
+  const updatedIdentity = inMemoryIdentities.get(String(member.memberIdentityId));
+  assert.equal(updatedIdentity.type, 'LINKED');
+  assert.equal(updatedIdentity.userId, 'ramesh_user_2');
+
+  // Repeated linking attempt is idempotent and does not double-link
+  const repeatLink = await linkEligibleFamilyRecordsToUser(newIndividualUser);
+  assert.equal(repeatLink.linkedMembers, 0);
 });
