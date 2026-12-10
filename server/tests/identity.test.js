@@ -16,7 +16,10 @@ import {
   addFamilyMember,
   resolveFamilyMemberForUser,
   findEligibleFamilyRecordsForUser,
-  linkEligibleFamilyRecordsToUser
+  linkEligibleFamilyRecordsToUser,
+  createFamilyInvitation,
+  acceptFamilyInvitation,
+  getDashboardSummary
 } from '../src/controllers/familyController.js';
 import { resolveIdentity } from '../src/middleware/identityMiddleware.js';
 import { sanitizeInternalRedirect } from '../../client/src/config/serviceAccessConfig.js';
@@ -247,4 +250,57 @@ test('family member creation assigns centralized guest identity and enforces own
   // Repeated linking attempt is idempotent and does not double-link
   const repeatLink = await linkEligibleFamilyRecordsToUser(newIndividualUser);
   assert.equal(repeatLink.linkedMembers, 0);
+});
+
+test('family invitation token is single-use and connects dependent profile to independent account', async () => {
+  const addReq = {
+    user: { id: 'caregiver_10', email: 'caregiver@example.com', name: 'Dev Patel', role: 'patient' },
+    body: {
+      name: 'Sunita Patel',
+      relationship: 'Mother',
+      bloodGroup: 'O+'
+    }
+  };
+  const addRes = createMockRes();
+  await addFamilyMember(addReq, addRes);
+  const member = addRes.jsonBody.data;
+  assert.equal(member.relationshipStatus, 'MANAGED');
+
+  const invReq = {
+    user: { id: 'caregiver_10' },
+    params: { id: member._id },
+    body: {}
+  };
+  const invRes = createMockRes();
+  await createFamilyInvitation(invReq, invRes);
+  assert.equal(invRes.statusCode, 201);
+  const token = invRes.jsonBody.data.invitationToken;
+  assert.ok(token.startsWith('BSH-FAM-'));
+
+  const acceptReq = {
+    user: { id: 'mother_user_20' },
+    body: { invitationToken: token }
+  };
+  const acceptRes = createMockRes();
+  await acceptFamilyInvitation(acceptReq, acceptRes);
+  assert.equal(acceptRes.statusCode, 200);
+  assert.equal(inMemoryIdentities.get(String(member.memberIdentityId)).userId, 'mother_user_20');
+
+  // Replay attempt must be rejected
+  const replayRes = createMockRes();
+  await acceptFamilyInvitation(acceptReq, replayRes);
+  assert.equal(replayRes.statusCode, 400);
+});
+
+test('getDashboardSummary returns structured real counts without hardcoded fake stats', async () => {
+  const req = {
+    user: { id: 'caregiver_10', email: 'caregiver@example.com', name: 'Dev Patel', role: 'patient' },
+    query: { context: 'all' }
+  };
+  const res = createMockRes();
+  await getDashboardSummary(req, res);
+  assert.equal(res.statusCode, 200);
+  assert.equal(res.jsonBody.success, true);
+  assert.ok(res.jsonBody.data.counts.family.total >= 1);
+  assert.equal(typeof res.jsonBody.data.counts.appointments.total, 'number');
 });
