@@ -28,7 +28,8 @@ import {
   ExternalLink,
   Droplet,
   Pill,
-  Link2
+  Link2,
+  Mail
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import api from '../../services/api';
