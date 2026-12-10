@@ -23,6 +23,14 @@ import {
 } from '../src/controllers/familyController.js';
 import { resolveIdentity } from '../src/middleware/identityMiddleware.js';
 import { sanitizeInternalRedirect } from '../../client/src/config/serviceAccessConfig.js';
+import {
+  generateDoctorUsername,
+  formatDobPassword,
+  resolveInitialTemporaryPassword
+} from '../src/services/accountProvisioningService.js';
+import { register as registerController } from '../src/controllers/authController.js';
+import { requirePermission, requirePasswordChanged } from '../src/middleware/auth.js';
+import { PERMISSIONS, ROLES } from '../src/permissions/rbac.js';
 
 const JWT_SECRET = process.env.JWT_SECRET || 'brahm_shakti_hospital_jwt_secret_key_2026_secured';
 
@@ -303,4 +311,86 @@ test('getDashboardSummary returns structured real counts without hardcoded fake 
   assert.equal(res.jsonBody.success, true);
   assert.ok(res.jsonBody.data.counts.family.total >= 1);
   assert.equal(typeof res.jsonBody.data.counts.appointments.total, 'number');
+});
+
+test('generateDoctorUsername normalizes doctor names and resolves collisions deterministically', () => {
+  const taken = new Set();
+  assert.equal(generateDoctorUsername('Dr. Rahul Sharma', taken), 'rahulsharma@gmail.com');
+  assert.equal(generateDoctorUsername('Dr. Priya Patel', taken), 'priyapatel@gmail.com');
+  assert.equal(generateDoctorUsername('Dr. Amit Kumar Shah', taken), 'amitkumarshah@gmail.com');
+  // Collision handling
+  assert.equal(generateDoctorUsername('Dr. Rahul Sharma', taken), 'rahulsharma2@gmail.com');
+  assert.equal(generateDoctorUsername('Dr. Rahul Sharma', taken), 'rahulsharma3@gmail.com');
+});
+
+test('formatDobPassword and resolveInitialTemporaryPassword enforce environment credential policy', () => {
+  assert.equal(formatDobPassword('1985-08-15'), '15081985');
+  assert.equal(formatDobPassword('1990-01-09'), '09011990');
+  assert.equal(formatDobPassword('06/10/1988'), '06101988');
+  assert.equal(formatDobPassword('invalid-dob'), null);
+
+  const prevEnv = process.env.NODE_ENV;
+  try {
+    process.env.NODE_ENV = 'development';
+    const devSeed = resolveInitialTemporaryPassword({ mode: 'seed_existing' });
+    assert.equal(devSeed.policy, 'development_seed_default');
+    assert.equal(devSeed.password, '06102006');
+
+    const devDob = resolveInitialTemporaryPassword({ mode: 'admin_create', birthdate: '1988-10-06' });
+    assert.equal(devDob.policy, 'development_dob_ddmmyyyy');
+    assert.equal(devDob.password, '06101988');
+
+    process.env.NODE_ENV = 'production';
+    const prodSeed = resolveInitialTemporaryPassword({ mode: 'seed_existing' });
+    assert.equal(prodSeed.policy, 'csprng_temporary');
+    assert.notEqual(prodSeed.password, '06102006');
+
+    const prodDob = resolveInitialTemporaryPassword({ mode: 'admin_create', birthdate: '1988-10-06' });
+    assert.equal(prodDob.policy, 'csprng_temporary');
+    assert.notEqual(prodDob.password, '06101988');
+  } finally {
+    process.env.NODE_ENV = prevEnv;
+  }
+});
+
+test('public register rejects privileged role escalation attempts', async () => {
+  for (const badRole of ['admin', 'superadmin', 'doctor', 'staff']) {
+    const req = {
+      body: {
+        name: 'Attacker',
+        email: `attacker_${badRole}@example.com`,
+        password: 'Password@123',
+        role: badRole
+      }
+    };
+    const res = createMockRes();
+    await registerController(req, res);
+    assert.equal(res.statusCode, 403);
+    assert.equal(res.jsonBody.success, false);
+  }
+});
+
+test('requirePasswordChanged and requirePermission enforce RBAC and first-login password change', () => {
+  const tempUserReq = {
+    user: { role: ROLES.DOCTOR, mustChangePassword: true, permissions: [] }
+  };
+  const res1 = createMockRes();
+  let next1 = false;
+  requirePasswordChanged(tempUserReq, res1, () => {
+    next1 = true;
+  });
+  assert.equal(next1, false);
+  assert.equal(res1.statusCode, 403);
+  assert.equal(res1.jsonBody.code, 'MUST_CHANGE_PASSWORD');
+
+  const doctorReq = {
+    user: { role: ROLES.DOCTOR, mustChangePassword: false }
+  };
+  const res2 = createMockRes();
+  let next2 = false;
+  requirePermission(PERMISSIONS.ADMINS_CREATE)(doctorReq, res2, () => {
+    next2 = true;
+  });
+  assert.equal(next2, false);
+  assert.equal(res2.statusCode, 403);
 });

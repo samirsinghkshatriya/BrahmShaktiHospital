@@ -1,7 +1,9 @@
 import jwt from 'jsonwebtoken';
 import User from '../models/User.js';
+import AuditLog from '../models/AuditLog.js';
 import { isMongoConnected } from '../config/db.js';
 import { usersData } from '../data/seedData.js';
+import { getEffectivePermissions } from '../permissions/rbac.js';
 
 const JWT_SECRET = process.env.JWT_SECRET || 'brahm_shakti_hospital_jwt_secret_key_2026_secured';
 
@@ -24,7 +26,13 @@ export const register = async (req, res) => {
   try {
     // Public self-registration is exclusively for patients.
     // Doctors, admins and all staff accounts are created internally by the Admin / Super Admin.
-    const { name, email, password, phone = '' } = req.body;
+    const { name, email, password, phone = '', role: requestedRole } = req.body;
+    if (requestedRole && String(requestedRole).toLowerCase() !== 'patient') {
+      return res.status(403).json({
+        success: false,
+        message: 'Public registration is restricted to patients only. Internal hospital accounts are provisioned by administrators.'
+      });
+    }
     const role = 'patient';
 
     if (!name || !email || !password) {
@@ -90,21 +98,42 @@ export const register = async (req, res) => {
 
 export const login = async (req, res) => {
   try {
-    const { email, password } = req.body;
+    const { email, username, password, expectedPortal } = req.body;
+    const identifier = String(username || email || '').trim().toLowerCase();
 
-    if (!email || !password) {
+    if (!identifier || !password) {
       return res.status(400).json({
         success: false,
-        message: 'Email and password are required.'
+        message: 'Username/email and password are required.'
       });
     }
 
     if (isMongoConnected) {
-      const user = await User.findOne({ email: email.toLowerCase() });
+      const user = await User.findOne({
+        $or: [{ email: identifier }, { username: identifier }]
+      });
       if (!user) {
         return res.status(401).json({
           success: false,
-          message: 'Invalid credentials. User not found.'
+          message: 'Invalid credentials.'
+        });
+      }
+
+      if (user.status !== 'active') {
+        return res.status(403).json({
+          success: false,
+          message: 'This account has been deactivated. Please contact hospital administration.'
+        });
+      }
+
+      if (
+        user.mustChangePassword &&
+        user.temporaryCredentialExpiresAt &&
+        new Date(user.temporaryCredentialExpiresAt) < new Date()
+      ) {
+        return res.status(403).json({
+          success: false,
+          message: 'Temporary credentials have expired. Please request a password reset from your administrator.'
         });
       }
 
@@ -112,9 +141,36 @@ export const login = async (req, res) => {
       if (!isMatch) {
         return res.status(401).json({
           success: false,
-          message: 'Invalid credentials. Incorrect password.'
+          message: 'Invalid credentials.'
         });
       }
+
+      // Optional portal-level role check when logging in from dedicated portal login pages
+      if (expectedPortal) {
+        const roleAllowedForPortal =
+          (expectedPortal === 'super-admin' && user.role === 'superadmin') ||
+          (expectedPortal === 'admin' && ['admin', 'superadmin'].includes(user.role)) ||
+          (expectedPortal === 'doctor' && user.role === 'doctor') ||
+          (expectedPortal === 'staff' &&
+            ['staff', 'receptionist', 'pharmacist', 'blood_bank_technician', 'laboratory_technician', 'supplier'].includes(
+              user.role
+            ));
+        if (!roleAllowedForPortal) {
+          await AuditLog.create({
+            action: 'PORTAL_LOGIN_DENIED',
+            actorId: String(user._id),
+            actorRole: user.role,
+            details: `Denied login attempt to ${expectedPortal} portal`
+          }).catch(() => null);
+          return res.status(403).json({
+            success: false,
+            message: 'Your account is not authorized for this portal.'
+          });
+        }
+      }
+
+      user.lastLoginAt = new Date();
+      await user.save({ validateBeforeSave: false });
 
       const token = generateToken(user);
       return res.status(200).json({
@@ -125,10 +181,17 @@ export const login = async (req, res) => {
           id: user._id,
           name: user.name,
           email: user.email,
+          username: user.username || user.email,
           role: user.role,
+          permissions: getEffectivePermissions(user),
+          staffCategory: user.staffCategory || '',
+          departmentId: user.departmentId || '',
+          employeeId: user.employeeId || '',
+          designation: user.designation || '',
           phone: user.phone,
           status: user.status,
           doctorId: user.doctorId,
+          doctorProfileId: user.doctorProfileId || null,
           patientId: user.patientId,
           avatar: user.avatar,
           mustChangePassword: user.mustChangePassword || false
@@ -137,7 +200,7 @@ export const login = async (req, res) => {
     } else {
       // Fallback matching against usersData
       const found = usersData.find(
-        (u) => u.email.toLowerCase() === email.toLowerCase() && u.password === password
+        (u) => u.email.toLowerCase() === identifier && u.password === password
       );
       if (found) {
         const token = generateToken(found);
@@ -148,7 +211,9 @@ export const login = async (req, res) => {
             id: found.email,
             name: found.name,
             email: found.email,
+            username: found.email,
             role: found.role,
+            permissions: getEffectivePermissions(found),
             phone: found.phone,
             status: found.status,
             doctorId: found.doctorId,
@@ -225,8 +290,24 @@ export const changePassword = async (req, res) => {
       }
       user.password = newPassword; // pre-save hook hashes it
       user.mustChangePassword = false;
+      user.passwordChangedAt = new Date();
+      user.temporaryCredentialExpiresAt = null;
       await user.save();
-      return res.status(200).json({ success: true, message: 'Password updated successfully.' });
+      const rotatedToken = generateToken(user);
+      return res.status(200).json({
+        success: true,
+        message: 'Password updated successfully.',
+        token: rotatedToken,
+        user: {
+          id: user._id,
+          name: user.name,
+          email: user.email,
+          username: user.username || user.email,
+          role: user.role,
+          permissions: getEffectivePermissions(user),
+          mustChangePassword: false
+        }
+      });
     }
 
     // In-memory fallback (demo mode)

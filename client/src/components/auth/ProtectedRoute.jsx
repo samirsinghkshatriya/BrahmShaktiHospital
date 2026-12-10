@@ -1,8 +1,9 @@
 import React from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import { getLoginPathForRoute } from '../../portals/shared/permissions';
 
-export const ProtectedRoute = ({ children, allowedRoles }) => {
+export const ProtectedRoute = ({ children, allowedRoles, allowMustChangePassword = false }) => {
   const { isAuthenticated, user, role, isLoading } = useAuth();
   const location = useLocation();
 
@@ -18,14 +19,21 @@ export const ProtectedRoute = ({ children, allowedRoles }) => {
   }
 
   if (!isAuthenticated) {
-    return <Navigate to="/login" state={{ from: location }} replace />;
+    const loginPath = getLoginPathForRoute(location.pathname);
+    return <Navigate to={loginPath} state={{ from: location }} replace />;
+  }
+
+  if (
+    !allowMustChangePassword &&
+    user?.mustChangePassword &&
+    location.pathname !== '/internal/change-password'
+  ) {
+    return <Navigate to="/internal/change-password" replace />;
   }
 
   if (allowedRoles && allowedRoles.length > 0) {
-    const isSuperAdmin = role === 'superadmin';
     const hasRole = allowedRoles.includes(role);
-
-    if (!isSuperAdmin && !hasRole) {
+    if (!hasRole) {
       return <Navigate to="/unauthorized" replace />;
     }
   }

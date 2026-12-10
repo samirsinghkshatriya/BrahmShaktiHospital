@@ -25,7 +25,14 @@ const doctorSchema = new mongoose.Schema(
     rating: { type: Number, default: 4.8 },
     category: { type: String, default: 'In house' }, // "In house" | "Visiting"
     dmcNo: { type: String, default: '' },
-    validity: { type: String, default: '' }
+    validity: { type: String, default: '' },
+    userId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      default: null,
+      sparse: true,
+      unique: true
+    }
   },
   { timestamps: true }
 );

@@ -7,7 +7,9 @@
   "scripts": {
     "start": "node src/server.js",
     "build": "echo 'Server ready'",
-    "dev": "node --watch src/server.js"
+    "dev": "node --watch src/server.js",
+    "seed:doctors": "node src/scripts/seedDoctorAccounts.js",
+    "bootstrap:superadmin": "node src/scripts/bootstrapSuperAdmin.js"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",

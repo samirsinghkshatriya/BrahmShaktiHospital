@@ -14,6 +14,17 @@ const userSchema = new mongoose.Schema({
     lowercase: true,
     trim: true
   },
+  username: {
+    type: String,
+    lowercase: true,
+    trim: true,
+    sparse: true,
+    unique: true
+  },
+  emailVerified: {
+    type: Boolean,
+    default: false
+  },
   password: {
     type: String,
     required: true
@@ -24,6 +35,7 @@ const userSchema = new mongoose.Schema({
       'superadmin',
       'admin',
       'doctor',
+      'staff',
       'pharmacist',
       'supplier',
       'receptionist',
@@ -31,7 +43,31 @@ const userSchema = new mongoose.Schema({
       'laboratory_technician',
       'patient'
     ],
-    default: 'patient'
+    default: 'patient',
+    index: true
+  },
+  permissions: {
+    type: [String],
+    default: []
+  },
+  staffCategory: {
+    type: String,
+    enum: ['', 'reception', 'pharmacy', 'blood_bank', 'laboratory', 'billing', 'support'],
+    default: ''
+  },
+  employeeId: {
+    type: String,
+    default: '',
+    index: true
+  },
+  departmentId: {
+    type: String,
+    default: '',
+    index: true
+  },
+  designation: {
+    type: String,
+    default: ''
   },
   phone: {
     type: String,
@@ -53,6 +89,34 @@ const userSchema = new mongoose.Schema({
   mustChangePassword: {
     type: Boolean,
     default: false
+  },
+  passwordChangedAt: {
+    type: Date,
+    default: null
+  },
+  lastLoginAt: {
+    type: Date,
+    default: null
+  },
+  temporaryCredentialExpiresAt: {
+    type: Date,
+    default: null
+  },
+  deactivatedAt: {
+    type: Date,
+    default: null
+  },
+  createdByUserId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User',
+    default: null,
+    index: true
+  },
+  doctorProfileId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Doctor',
+    default: null,
+    index: true
   },
   avatar: {
     type: String,

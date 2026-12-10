@@ -94,7 +94,11 @@ export const DashboardLayout = () => {
   const getNavItems = () => {
     if (role === 'superadmin' || role === 'admin') {
       return [
+        ...(role === 'superadmin'
+          ? [{ label: 'Super Admin Governance', path: '/super-admin/dashboard', icon: ShieldAlert }]
+          : []),
         { label: 'Overview', path: '/admin/dashboard', icon: LayoutDashboard },
+        { label: 'Account Provisioning', path: '/admin/accounts', icon: KeyRound },
         { label: 'Patient Management', path: '/admin/patients', icon: Users },
         { label: 'Doctor Management', path: '/admin/doctors', icon: UserCheck },
         { label: 'Leave Calendar', path: '/admin/leaves', icon: Calendar },

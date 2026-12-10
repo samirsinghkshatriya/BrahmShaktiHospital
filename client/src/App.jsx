@@ -43,6 +43,15 @@ import UnauthorizedPage from './pages/auth/UnauthorizedPage';
 import ProtectedRoute from './components/auth/ProtectedRoute';
 import GuestHistoryLinkPrompt from './components/auth/GuestHistoryLinkPrompt';
 
+// Dedicated Role Portals
+import InternalPortalLoginPage from './portals/shared/InternalPortalLoginPage';
+import ForcePasswordChangePage from './portals/shared/ForcePasswordChangePage';
+import SuperAdminDashboardPage from './portals/super-admin/pages/SuperAdminDashboardPage';
+import AdminAccountsProvisioningPage from './portals/admin/pages/AdminAccountsProvisioningPage';
+import DoctorPortalDashboardPage from './portals/doctor/pages/DoctorPortalDashboardPage';
+import StaffPortalDashboardPage from './portals/staff/pages/StaffPortalDashboardPage';
+import { STAFF_ROLES } from './portals/shared/permissions';
+
 // Admin Pages
 import AdminDashboardPage from './pages/admin/AdminDashboardPage';
 import PatientManagementPage from './pages/admin/PatientManagementPage';
@@ -138,6 +147,50 @@ export default function App() {
         <Route path="/register" element={<RegisterPage />} />
         <Route path="/unauthorized" element={<UnauthorizedPage />} />
 
+        {/* Dedicated Internal Portal Logins (No Public Registration) */}
+        <Route path="/super-admin/login" element={<InternalPortalLoginPage portal="super-admin" />} />
+        <Route path="/admin/login" element={<InternalPortalLoginPage portal="admin" />} />
+        <Route path="/doctor/login" element={<InternalPortalLoginPage portal="doctor" />} />
+        <Route path="/staff/login" element={<InternalPortalLoginPage portal="staff" />} />
+        <Route
+          path="/internal/change-password"
+          element={
+            <ProtectedRoute allowMustChangePassword>
+              <ForcePasswordChangePage />
+            </ProtectedRoute>
+          }
+        />
+
+        {/* Dedicated Super Admin Portal */}
+        <Route
+          path="/super-admin/dashboard"
+          element={
+            <ProtectedRoute allowedRoles={['superadmin']}>
+              <SuperAdminDashboardPage />
+            </ProtectedRoute>
+          }
+        />
+
+        {/* Dedicated Staff Portal */}
+        <Route
+          path="/staff/dashboard"
+          element={
+            <ProtectedRoute allowedRoles={STAFF_ROLES}>
+              <StaffPortalDashboardPage />
+            </ProtectedRoute>
+          }
+        />
+
+        {/* Dedicated Doctor Portal */}
+        <Route
+          path="/doctor/dashboard"
+          element={
+            <ProtectedRoute allowedRoles={['doctor']}>
+              <DoctorPortalDashboardPage />
+            </ProtectedRoute>
+          }
+        />
+
         {/* Standalone Appointment Portal (isolated OPD web app, no login required) */}
         <Route path="/bookappointment" element={<ConsultationPage />} />
         <Route path="/bookappointment/patient-type" element={<PatientTypePage />} />
@@ -195,6 +248,14 @@ export default function App() {
             element={
               <ProtectedRoute allowedRoles={['admin', 'superadmin']}>
                 <DoctorManagementPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/accounts"
+            element={
+              <ProtectedRoute allowedRoles={['admin', 'superadmin']}>
+                <AdminAccountsProvisioningPage />
               </ProtectedRoute>
             }
           />
@@ -296,14 +357,6 @@ export default function App() {
           />
 
           {/* Role-Specific Dashboards */}
-          <Route
-            path="/doctor/dashboard"
-            element={
-              <ProtectedRoute allowedRoles={['doctor', 'admin', 'superadmin']}>
-                <DoctorDashboardPage />
-              </ProtectedRoute>
-            }
-          />
           <Route
             path="/pharmacist/dashboard"
             element={
