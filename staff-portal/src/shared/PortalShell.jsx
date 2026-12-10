@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { LogOut, Menu, X, KeyRound } from 'lucide-react';
-import { useAuth } from '../../context/AuthContext';
+import { useAuth } from '../context/AuthContext';
 
 export default function PortalShell({
   portalTitle,
@@ -22,7 +22,7 @@ export default function PortalShell({
 
   return (
     <div className="min-h-screen bg-[#F3F7FA] text-[#0B2545] flex flex-col">
-      <header className="bg-white border-b border-slate-200 sticky top-0 z-40 shadow-2xs">
+      <header className="bg-white border-b border-slate-200 sticky top-0 z-40 shadow-xs">
         <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <button
@@ -53,7 +53,7 @@ export default function PortalShell({
               <div className="text-[10px] text-slate-500">{user?.username || user?.email}</div>
             </div>
             <Link
-              to="/internal/change-password"
+              to="/change-password"
               className="px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-bold text-slate-700 inline-flex items-center gap-1"
             >
               <KeyRound className="w-3.5 h-3.5" />
@@ -103,7 +103,7 @@ export default function PortalShell({
       )}
 
       <div className="flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 flex gap-6 items-start">
-        <aside className="hidden lg:block w-60 shrink-0 bg-white rounded-2xl border border-slate-200 p-2.5 space-y-1 shadow-2xs">
+        <aside className="hidden lg:block w-60 shrink-0 bg-white rounded-2xl border border-slate-200 p-2.5 space-y-1 shadow-xs">
           {navItems.map((item) => {
             const Icon = item.icon;
             const active = location.pathname === item.path;
@@ -112,7 +112,7 @@ export default function PortalShell({
                 key={item.path}
                 to={item.path}
                 className={`flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-bold transition-colors ${
-                  active ? `${accentClass} text-white shadow-2xs` : 'text-slate-700 hover:bg-slate-100'
+                  active ? `${accentClass} text-white shadow-xs` : 'text-slate-700 hover:bg-slate-100'
                 }`}
               >
                 <Icon className="w-4 h-4 shrink-0" />

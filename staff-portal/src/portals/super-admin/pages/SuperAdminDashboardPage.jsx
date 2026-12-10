@@ -1,9 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import {
+  LayoutDashboard,
   ShieldCheck,
-  Users,
   UserPlus,
-  Activity,
   FileSearch,
   KeyRound,
   Power,
@@ -13,12 +12,12 @@ import {
 } from 'lucide-react';
 import api from '../../../services/api';
 import toast from 'react-hot-toast';
-import PortalShell from '../../shared/PortalShell';
-import { LayoutDashboard } from 'lucide-react';
+import PortalShell from '../../../shared/PortalShell';
 
 const SUPER_ADMIN_NAV = [
-  { label: 'System Overview', path: '/super-admin/dashboard', icon: LayoutDashboard },
-  { label: 'Admin Operations', path: '/admin/dashboard', icon: ShieldCheck }
+  { label: 'System Governance', path: '/super-admin/dashboard', icon: LayoutDashboard },
+  { label: 'Hospital Admin Ops', path: '/admin/dashboard', icon: ShieldCheck },
+  { label: 'Doctor & Staff Provisioning', path: '/admin/accounts', icon: UserPlus }
 ];
 
 export default function SuperAdminDashboardPage() {
@@ -115,7 +114,7 @@ export default function SuperAdminDashboardPage() {
           <div>
             <h1 className="text-2xl font-black">System Governance &amp; Access Control</h1>
             <p className="text-xs text-indigo-100 mt-1">
-              Manage hospital Admin accounts, internal RBAC permissions, identity counts, and security audit logs.
+              Manage Admin accounts, internal RBAC permissions, identity counts, and security audit logs.
             </p>
           </div>
           <div className="flex gap-2">
@@ -142,7 +141,7 @@ export default function SuperAdminDashboardPage() {
         ) : (
           <>
             {activeSection === 'overview' && summary && (
-              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                 {[
                   { label: 'Active Admins', val: summary.activeAdmins, tone: 'text-indigo-700' },
                   { label: 'Active Doctors', val: summary.activeDoctors, tone: 'text-emerald-700' },
@@ -153,7 +152,7 @@ export default function SuperAdminDashboardPage() {
                   { label: 'Active Guest Identities', val: summary.guestIdentities, tone: 'text-slate-700' },
                   { label: 'Linked Guest Identities', val: summary.linkedGuestIdentities, tone: 'text-emerald-700' }
                 ].map((c) => (
-                  <div key={c.label} className="bg-white rounded-2xl border border-slate-200 p-4 shadow-2xs">
+                  <div key={c.label} className="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
                     <div className="text-[11px] font-bold text-slate-500 uppercase">{c.label}</div>
                     <div className={`text-2xl font-black mt-1.5 ${c.tone}`}>{c.val}</div>
                   </div>
@@ -295,9 +294,6 @@ export default function SuperAdminDashboardPage() {
                   <X className="w-4 h-4" />
                 </button>
               </div>
-              <p className="text-xs text-slate-600">
-                Share these one-time credentials securely. First-login password change is mandatory.
-              </p>
               <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-1.5 font-mono text-xs">
                 <div>Username: <strong>{issuedCredential.username}</strong></div>
                 <div>Temp Password: <strong>{issuedCredential.tempPassword}</strong></div>

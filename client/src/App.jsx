@@ -5,7 +5,6 @@ import ScrollToTop from './components/common/ScrollToTop';
 
 // Layouts
 import PublicLayout from './layouts/PublicLayout';
-import DashboardLayout from './layouts/DashboardLayout';
 
 // Public Pages
 import HomePage from './pages/public/HomePage';
@@ -43,37 +42,7 @@ import UnauthorizedPage from './pages/auth/UnauthorizedPage';
 import ProtectedRoute from './components/auth/ProtectedRoute';
 import GuestHistoryLinkPrompt from './components/auth/GuestHistoryLinkPrompt';
 
-// Dedicated Role Portals
-import InternalPortalLoginPage from './portals/shared/InternalPortalLoginPage';
-import ForcePasswordChangePage from './portals/shared/ForcePasswordChangePage';
-import SuperAdminDashboardPage from './portals/super-admin/pages/SuperAdminDashboardPage';
-import AdminAccountsProvisioningPage from './portals/admin/pages/AdminAccountsProvisioningPage';
-import DoctorPortalDashboardPage from './portals/doctor/pages/DoctorPortalDashboardPage';
-import StaffPortalDashboardPage from './portals/staff/pages/StaffPortalDashboardPage';
-import { STAFF_ROLES } from './portals/shared/permissions';
-
-// Admin Pages
-import AdminDashboardPage from './pages/admin/AdminDashboardPage';
-import PatientManagementPage from './pages/admin/PatientManagementPage';
-import DoctorManagementPage from './pages/admin/DoctorManagementPage';
-import AppointmentManagementPage from './pages/admin/AppointmentManagementPage';
-import DepartmentManagementPage from './pages/admin/DepartmentManagementPage';
-import BloodBankManagementPage from './pages/admin/BloodBankManagementPage';
-import PharmacyManagementPage from './pages/admin/PharmacyManagementPage';
-import BillingManagementPage from './pages/admin/BillingManagementPage';
-import ReportsPage from './pages/admin/ReportsPage';
-import DoctorLeaveCalendarPage from './pages/admin/DoctorLeaveCalendarPage';
-import AdminGalleryPage from './pages/admin/AdminGalleryPage';
-import AdminInquiriesPage from './pages/admin/AdminInquiriesPage';
-import AdminEventsPage from './pages/admin/AdminEventsPage';
-import AdminLocationPage from './pages/admin/AdminLocationPage';
-import AdminNewsPage from './pages/admin/AdminNewsPage';
-
-// Specialized Role Dashboards
-import DoctorDashboardPage from './pages/doctor/DoctorDashboardPage';
-import PharmacistDashboardPage from './pages/pharmacist/PharmacistDashboardPage';
-import SupplierDashboardPage from './pages/supplier/SupplierDashboardPage';
-import ReceptionistDashboardPage from './pages/receptionist/ReceptionistDashboardPage';
+// Specialized Patient Dashboard
 import PatientDashboardPage from './pages/patient/PatientDashboardPage';
 
 export default function App() {
@@ -147,50 +116,6 @@ export default function App() {
         <Route path="/register" element={<RegisterPage />} />
         <Route path="/unauthorized" element={<UnauthorizedPage />} />
 
-        {/* Dedicated Internal Portal Logins (No Public Registration) */}
-        <Route path="/super-admin/login" element={<InternalPortalLoginPage portal="super-admin" />} />
-        <Route path="/admin/login" element={<InternalPortalLoginPage portal="admin" />} />
-        <Route path="/doctor/login" element={<InternalPortalLoginPage portal="doctor" />} />
-        <Route path="/staff/login" element={<InternalPortalLoginPage portal="staff" />} />
-        <Route
-          path="/internal/change-password"
-          element={
-            <ProtectedRoute allowMustChangePassword>
-              <ForcePasswordChangePage />
-            </ProtectedRoute>
-          }
-        />
-
-        {/* Dedicated Super Admin Portal */}
-        <Route
-          path="/super-admin/dashboard"
-          element={
-            <ProtectedRoute allowedRoles={['superadmin']}>
-              <SuperAdminDashboardPage />
-            </ProtectedRoute>
-          }
-        />
-
-        {/* Dedicated Staff Portal */}
-        <Route
-          path="/staff/dashboard"
-          element={
-            <ProtectedRoute allowedRoles={STAFF_ROLES}>
-              <StaffPortalDashboardPage />
-            </ProtectedRoute>
-          }
-        />
-
-        {/* Dedicated Doctor Portal */}
-        <Route
-          path="/doctor/dashboard"
-          element={
-            <ProtectedRoute allowedRoles={['doctor']}>
-              <DoctorPortalDashboardPage />
-            </ProtectedRoute>
-          }
-        />
-
         {/* Standalone Appointment Portal (isolated OPD web app, no login required) */}
         <Route path="/bookappointment" element={<ConsultationPage />} />
         <Route path="/bookappointment/patient-type" element={<PatientTypePage />} />
@@ -218,170 +143,6 @@ export default function App() {
           }
         />
 
-        {/* Protected Admin & Clinical Dashboards */}
-        <Route
-          element={
-            <ProtectedRoute>
-              <DashboardLayout />
-            </ProtectedRoute>
-          }
-        >
-          {/* Admin / Super Admin Core Modules */}
-          <Route
-            path="/admin/dashboard"
-            element={
-              <ProtectedRoute allowedRoles={['admin', 'superadmin']}>
-                <AdminDashboardPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/admin/patients"
-            element={
-              <ProtectedRoute allowedRoles={['admin', 'superadmin', 'receptionist', 'doctor']}>
-                <PatientManagementPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/admin/doctors"
-            element={
-              <ProtectedRoute allowedRoles={['admin', 'superadmin']}>
-                <DoctorManagementPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/admin/accounts"
-            element={
-              <ProtectedRoute allowedRoles={['admin', 'superadmin']}>
-                <AdminAccountsProvisioningPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/admin/leaves"
-            element={
-              <ProtectedRoute allowedRoles={['admin', 'superadmin', 'doctor', 'receptionist']}>
-                <DoctorLeaveCalendarPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/admin/appointments"
-            element={
-              <ProtectedRoute allowedRoles={['admin', 'superadmin', 'receptionist', 'doctor']}>
-                <AppointmentManagementPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/admin/departments"
-            element={
-              <ProtectedRoute allowedRoles={['admin', 'superadmin']}>
-                <DepartmentManagementPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/admin/blood-bank"
-            element={
-              <ProtectedRoute allowedRoles={['admin', 'superadmin', 'blood_bank_technician']}>
-                <BloodBankManagementPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/admin/pharmacy"
-            element={
-              <ProtectedRoute allowedRoles={['admin', 'superadmin', 'pharmacist']}>
-                <PharmacyManagementPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/admin/billing"
-            element={
-              <ProtectedRoute allowedRoles={['admin', 'superadmin', 'receptionist', 'pharmacist']}>
-                <BillingManagementPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/admin/reports"
-            element={
-              <ProtectedRoute allowedRoles={['admin', 'superadmin']}>
-                <ReportsPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/admin/gallery"
-            element={
-              <ProtectedRoute allowedRoles={['admin', 'superadmin']}>
-                <AdminGalleryPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/admin/inquiries"
-            element={
-              <ProtectedRoute allowedRoles={['admin', 'superadmin', 'receptionist']}>
-                <AdminInquiriesPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/admin/events"
-            element={
-              <ProtectedRoute allowedRoles={['admin', 'superadmin']}>
-                <AdminEventsPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/admin/location"
-            element={
-              <ProtectedRoute allowedRoles={['admin', 'superadmin']}>
-                <AdminLocationPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/admin/news"
-            element={
-              <ProtectedRoute allowedRoles={['admin', 'superadmin']}>
-                <AdminNewsPage />
-              </ProtectedRoute>
-            }
-          />
-
-          {/* Role-Specific Dashboards */}
-          <Route
-            path="/pharmacist/dashboard"
-            element={
-              <ProtectedRoute allowedRoles={['pharmacist', 'admin', 'superadmin']}>
-                <PharmacistDashboardPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/supplier/dashboard"
-            element={
-              <ProtectedRoute allowedRoles={['supplier', 'admin', 'superadmin']}>
-                <SupplierDashboardPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/receptionist/dashboard"
-            element={
-              <ProtectedRoute allowedRoles={['receptionist', 'admin', 'superadmin']}>
-                <ReceptionistDashboardPage />
-              </ProtectedRoute>
-            }
-          />
-        </Route>
 
         {/* Catch-all redirect */}
         <Route path="*" element={<Navigate to="/" replace />} />

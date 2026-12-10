@@ -1,14 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import { Calendar, Users, CheckCircle2, Clock, Loader2, Stethoscope } from 'lucide-react';
+import { LayoutDashboard, Calendar, Users, Clock, Loader2, Stethoscope } from 'lucide-react';
 import api from '../../../services/api';
 import toast from 'react-hot-toast';
-import PortalShell from '../../shared/PortalShell';
-import { LayoutDashboard } from 'lucide-react';
+import PortalShell from '../../../shared/PortalShell';
 
 const DOCTOR_NAV = [
-  { label: 'Clinical Overview', path: '/doctor/dashboard', icon: LayoutDashboard },
-  { label: 'Appointments', path: '/admin/appointments', icon: Calendar },
-  { label: 'Assigned Patients', path: '/admin/patients', icon: Users }
+  { label: 'Clinical Overview', path: '/doctor/dashboard', icon: LayoutDashboard }
 ];
 
 export default function DoctorPortalDashboardPage() {

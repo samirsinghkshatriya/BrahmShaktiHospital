@@ -1,13 +1,13 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { KeyRound, ShieldAlert, Loader2, CheckCircle2, LogOut } from 'lucide-react';
-import api from '../../services/api';
-import { useAuth } from '../../context/AuthContext';
+import api from '../services/api';
+import { useAuth } from '../context/AuthContext';
 import toast from 'react-hot-toast';
 import { getPortalHomeForRole } from './permissions';
 
 export default function ForcePasswordChangePage() {
-  const { user, logout } = useAuth();
+  const { user, logout, setSession } = useAuth();
   const navigate = useNavigate();
 
   const [currentPassword, setCurrentPassword] = useState('');
@@ -39,12 +39,10 @@ export default function ForcePasswordChangePage() {
       const res = await api.put('/auth/change-password', { currentPassword, newPassword });
       if (res.data?.success) {
         if (res.data.token && res.data.user) {
-          localStorage.setItem('bsh_token', res.data.token);
-          localStorage.setItem('bsh_user', JSON.stringify({ ...user, ...res.data.user, mustChangePassword: false }));
-          api.defaults.headers.common.Authorization = `Bearer ${res.data.token}`;
+          setSession(res.data.token, { ...user, ...res.data.user, mustChangePassword: false });
         }
         toast.success('Password updated! Redirecting to your portal...');
-        window.location.href = getPortalHomeForRole(user?.role);
+        navigate(getPortalHomeForRole(user?.role), { replace: true });
       }
     } catch (err) {
       toast.error(err?.response?.data?.message || 'Could not update password.');
@@ -92,7 +90,7 @@ export default function ForcePasswordChangePage() {
               required
               value={currentPassword}
               onChange={(e) => setCurrentPassword(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold focus:border-[#018AAE] focus:outline-hidden"
+              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold focus:border-[#018AAE] focus:outline-none"
             />
           </div>
 
@@ -104,7 +102,7 @@ export default function ForcePasswordChangePage() {
               minLength={8}
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold focus:border-[#018AAE] focus:outline-hidden"
+              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold focus:border-[#018AAE] focus:outline-none"
             />
           </div>
 
@@ -116,7 +114,7 @@ export default function ForcePasswordChangePage() {
               minLength={8}
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold focus:border-[#018AAE] focus:outline-hidden"
+              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold focus:border-[#018AAE] focus:outline-none"
             />
           </div>
 

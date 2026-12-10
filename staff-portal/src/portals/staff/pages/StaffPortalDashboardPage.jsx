@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { LayoutDashboard, Calendar, Pill, Droplet, FlaskConical, CreditCard, Loader2 } from 'lucide-react';
 import api from '../../../services/api';
 import toast from 'react-hot-toast';
-import PortalShell from '../../shared/PortalShell';
+import PortalShell from '../../../shared/PortalShell';
 
 export default function StaffPortalDashboardPage() {
   const [data, setData] = useState(null);
@@ -19,13 +19,7 @@ export default function StaffPortalDashboardPage() {
   }, []);
 
   const modules = data?.modules || {};
-  const navItems = [
-    { label: 'Staff Overview', path: '/staff/dashboard', icon: LayoutDashboard },
-    ...(modules.appointments ? [{ label: 'Appointments Desk', path: '/admin/appointments', icon: Calendar }] : []),
-    ...(modules.pharmacy ? [{ label: 'Pharmacy Orders', path: '/admin/pharmacy', icon: Pill }] : []),
-    ...(modules.bloodBank ? [{ label: 'Blood Bank Desk', path: '/admin/blood-bank', icon: Droplet }] : []),
-    ...(modules.billing ? [{ label: 'Billing Desk', path: '/admin/billing', icon: CreditCard }] : [])
-  ];
+  const navItems = [{ label: 'Staff Overview', path: '/staff/dashboard', icon: LayoutDashboard }];
 
   return (
     <PortalShell
